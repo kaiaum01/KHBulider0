@@ -37,8 +37,28 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Preparar Android SDK e licenças
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "Usando Android SDK em: $SDK_DIR"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$SDK_DIR/licenses"
+          touch "$SDK_DIR/licenses/android-sdk-license"
+          for hash in \
+            24333f8a63b6825ea9c5514f83c2829b004d1fee \
+            8933bad161af4178b1185d1a37fbf41ea5269c55 \
+            d56f5187479451eabf01fb78af6dfcb131a6481e; do
+            grep -qx "$hash" "$SDK_DIR/licenses/android-sdk-license" || echo "$hash" >> "$SDK_DIR/licenses/android-sdk-license"
+          done
+          touch "$SDK_DIR/licenses/android-sdk-preview-license"
+          grep -qx "84831b9409646a918e30573bab4c9c91346d8abd" "$SDK_DIR/licenses/android-sdk-preview-license" || \
+            echo "84831b9409646a918e30573bab4c9c91346d8abd" >> "$SDK_DIR/licenses/android-sdk-preview-license"
+          SDKM="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$SDKM" ]; then
+            set +o pipefail
+            yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
