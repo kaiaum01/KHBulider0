@@ -1,0 +1,601 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.example.data.model.CatalogItem
+import com.example.data.model.OpeningType
+import com.example.data.model.RoomProject
+import com.example.data.model.WallSegment
+import com.example.ui.PlanTool
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+
+@Composable
+fun FloorplanEditor2D(
+    project: RoomProject,
+    catalogMap: Map<String, CatalogItem>,
+    activeTool: PlanTool,
+    selectedInstanceId: String?,
+    selectedWallId: String?,
+    selectedOpeningId: String?,
+    selectedLabelId: String?,
+    selectedDimensionId: String?,
+    snapToGrid: Boolean,
+    onSelectFurniture: (String?) -> Unit,
+    onSelectWall: (String?) -> Unit,
+    onSelectOpening: (String?) -> Unit,
+    onSelectLabel: (String?) -> Unit,
+    onSelectDimension: (String?) -> Unit,
+    onMoveItem: (instanceId: String, x: Float, z: Float) -> Unit,
+    onMoveEnd: () -> Unit,
+    onAddWall: (Float, Float, Float, Float) -> Unit,
+    onAddOpening: (wallId: String, t: Float, type: OpeningType) -> Unit,
+    onAddDimension: (Float, Float, Float, Float) -> Unit,
+    onRequestLabel: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bgColor = MaterialTheme.colorScheme.background
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val accentColor = MaterialTheme.colorScheme.secondary
+    val floorColor = Color(project.floorStyle.baseHex)
+    val gridColor = Color(project.floorStyle.gridHex)
+    val inkColor = MaterialTheme.colorScheme.onSurface
+
+    val currentProject by rememberUpdatedState(project)
+    val currentCatalog by rememberUpdatedState(catalogMap)
+    val currentTool by rememberUpdatedState(activeTool)
+    val currentSnap by rememberUpdatedState(snapToGrid)
+
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetX by remember { mutableStateOf(0f) }
+    var dragOffsetZ by remember { mutableStateOf(0f) }
+
+    // Pending first point for Wall / Dimension two-tap drawing
+    var pendingStart by remember { mutableStateOf<Offset?>(null) }
+
+    // Clear pending start when tool changes
+    if (activeTool != PlanTool.WALL && activeTool != PlanTool.DIMENSION && pendingStart != null) {
+        pendingStart = null
+    }
+
+    fun computeMetrics(size: IntSize, room: RoomProject): Triple<Float, Float, Float> {
+        val padPx = 62f
+        val availW = (size.width - padPx * 2f).coerceAtLeast(100f)
+        val availH = (size.height - padPx * 2f).coerceAtLeast(100f)
+        val ppm = min(availW / room.widthM, availH / room.depthM)
+        return Triple(ppm, size.width * 0.5f, size.height * 0.5f)
+    }
+
+    fun snapWorld(wx: Float, wz: Float): Offset {
+        return if (currentSnap) {
+            Offset(Math.round(wx * 4f) / 4f, Math.round(wz * 4f) / 4f)
+        } else {
+            Offset(wx, wz)
+        }
+    }
+
+    fun projectPointToWall(wx: Float, wz: Float, wall: WallSegment): Pair<Float, Float> {
+        val dx = wall.x2 - wall.x1
+        val dz = wall.z2 - wall.z1
+        val lenSq = dx * dx + dz * dz
+        if (lenSq < 1e-5f) return 0.5f to Float.MAX_VALUE
+        val t = (((wx - wall.x1) * dx + (wz - wall.z1) * dz) / lenSq).coerceIn(0f, 1f)
+        val px = wall.x1 + dx * t
+        val pz = wall.z1 + dz * t
+        return t to hypot(wx - px, wz - pz)
+    }
+
+    fun hitFurniture(wx: Float, wz: Float, room: RoomProject): String? {
+        val lvl = room.activeLevel()
+        for (item in lvl.items.asReversed()) {
+            val cat = currentCatalog[item.modelId]
+            val halfW = ((cat?.widthM ?: 0.6f) * item.scale * 0.5f).coerceAtLeast(0.28f)
+            val halfD = ((cat?.depthM ?: 0.6f) * item.scale * 0.5f).coerceAtLeast(0.28f)
+            val rad = Math.toRadians(-item.rotationDeg.toDouble())
+            val dx = wx - item.x
+            val dz = wz - item.z
+            val lx = (dx * cos(rad) - dz * sin(rad)).toFloat()
+            val lz = (dx * sin(rad) + dz * cos(rad)).toFloat()
+            if (abs(lx) <= halfW && abs(lz) <= halfD) return item.instanceId
+        }
+        return null
+    }
+
+    fun hitWall(wx: Float, wz: Float, room: RoomProject): Pair<WallSegment, Float>? {
+        val lvl = room.activeLevel()
+        var best: Pair<WallSegment, Float>? = null
+        var bestDist = 0.42f
+        for (w in lvl.walls) {
+            val (t, dist) = projectPointToWall(wx, wz, w)
+            if (dist < bestDist) {
+                bestDist = dist
+                best = w to t
+            }
+        }
+        return best
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgColor),
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { canvasSize = it }
+                .pointerInput(Unit) {
+                    detectTapGestures { tap ->
+                        if (canvasSize.width == 0) return@detectTapGestures
+                        val room = currentProject
+                        val lvl = room.activeLevel()
+                        val (ppm, cx, cy) = computeMetrics(canvasSize, room)
+                        val rawX = (tap.x - cx) / ppm
+                        val rawZ = (tap.y - cy) / ppm
+
+                        when (currentTool) {
+                            PlanTool.WALL -> {
+                                val pt = snapWorld(rawX, rawZ)
+                                val start = pendingStart
+                                if (start == null) {
+                                    pendingStart = pt
+                                } else {
+                                    onAddWall(start.x, start.y, pt.x, pt.y)
+                                    pendingStart = null
+                                }
+                            }
+                            PlanTool.DOOR -> {
+                                hitWall(rawX, rawZ, room)?.let { (wall, t) ->
+                                    onAddOpening(wall.id, t, OpeningType.DOOR)
+                                }
+                            }
+                            PlanTool.WINDOW -> {
+                                hitWall(rawX, rawZ, room)?.let { (wall, t) ->
+                                    onAddOpening(wall.id, t, OpeningType.WINDOW)
+                                }
+                            }
+                            PlanTool.DIMENSION -> {
+                                val pt = snapWorld(rawX, rawZ)
+                                val start = pendingStart
+                                if (start == null) {
+                                    pendingStart = pt
+                                } else {
+                                    onAddDimension(start.x, start.y, pt.x, pt.y)
+                                    pendingStart = null
+                                }
+                            }
+                            PlanTool.LABEL -> {
+                                val pt = snapWorld(rawX, rawZ)
+                                onRequestLabel(pt.x, pt.y)
+                            }
+                            PlanTool.SELECT -> {
+                                // 1. Furniture
+                                val fHit = hitFurniture(rawX, rawZ, room)
+                                if (fHit != null) {
+                                    onSelectFurniture(fHit)
+                                    return@detectTapGestures
+                                }
+                                // 2. Label
+                                val lHit = lvl.labels.firstOrNull { hypot(rawX - it.x, rawZ - it.z) < 0.45f }
+                                if (lHit != null) {
+                                    onSelectLabel(lHit.id)
+                                    return@detectTapGestures
+                                }
+                                // 3. Opening
+                                val oHit = lvl.openings.firstOrNull { op ->
+                                    val w = lvl.walls.firstOrNull { it.id == op.wallId } ?: return@firstOrNull false
+                                    val ox = w.x1 + (w.x2 - w.x1) * op.t
+                                    val oz = w.z1 + (w.z2 - w.z1) * op.t
+                                    hypot(rawX - ox, rawZ - oz) < op.widthM * 0.6f
+                                }
+                                if (oHit != null) {
+                                    onSelectOpening(oHit.id)
+                                    return@detectTapGestures
+                                }
+                                // 4. Dimension line
+                                val dHit = lvl.dimensions.firstOrNull { dim ->
+                                    val mx = (dim.x1 + dim.x2) * 0.5f
+                                    val mz = (dim.z1 + dim.z2) * 0.5f
+                                    hypot(rawX - mx, rawZ - mz) < 0.5f
+                                }
+                                if (dHit != null) {
+                                    onSelectDimension(dHit.id)
+                                    return@detectTapGestures
+                                }
+                                // 5. Wall segment
+                                val wHit = hitWall(rawX, rawZ, room)
+                                if (wHit != null) {
+                                    onSelectWall(wHit.first.id)
+                                    return@detectTapGestures
+                                }
+                                onSelectFurniture(null)
+                            }
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            if (currentTool != PlanTool.SELECT) return@detectDragGestures
+                            val room = currentProject
+                            val (ppm, cx, cy) = computeMetrics(canvasSize, room)
+                            val wx = (start.x - cx) / ppm
+                            val wz = (start.y - cy) / ppm
+                            val hit = hitFurniture(wx, wz, room) ?: selectedInstanceId
+                            if (hit != null) {
+                                val item = room.activeLevel().items.firstOrNull { it.instanceId == hit }
+                                if (item != null && hypot(wx - item.x, wz - item.z) < 2.2f) {
+                                    draggingId = hit
+                                    onSelectFurniture(hit)
+                                    dragOffsetX = item.x - wx
+                                    dragOffsetZ = item.z - wz
+                                }
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            val id = draggingId ?: return@detectDragGestures
+                            change.consume()
+                            val (ppm, cx, cy) = computeMetrics(canvasSize, currentProject)
+                            val wx = (change.position.x - cx) / ppm + dragOffsetX
+                            val wz = (change.position.y - cy) / ppm + dragOffsetZ
+                            onMoveItem(id, wx, wz)
+                        },
+                        onDragEnd = {
+                            if (draggingId != null) {
+                                draggingId = null
+                                onMoveEnd()
+                            }
+                        },
+                        onDragCancel = {
+                            if (draggingId != null) {
+                                draggingId = null
+                                onMoveEnd()
+                            }
+                        },
+                    )
+                },
+        ) {
+            val room = currentProject
+            val lvl = room.activeLevel()
+            val (ppm, cx, cy) = computeMetrics(IntSize(size.width.toInt(), size.height.toInt()), room)
+            val rw = room.widthM * ppm
+            val rd = room.depthM * ppm
+            val left = cx - rw * 0.5f
+            val top = cy - rd * 0.5f
+
+            // Floor fill
+            drawRect(
+                color = floorColor.copy(alpha = 0.85f),
+                topLeft = Offset(left, top),
+                size = Size(rw, rd),
+            )
+
+            // Architectural 0.5m grid
+            var mx = 0.5f
+            while (mx < room.widthM) {
+                val gx = left + mx * ppm
+                val isMajor = (mx % 1.0f) < 0.01f
+                drawLine(
+                    color = gridColor.copy(alpha = if (isMajor) 0.55f else 0.25f),
+                    start = Offset(gx, top),
+                    end = Offset(gx, top + rd),
+                    strokeWidth = if (isMajor) 1.5f else 1f,
+                )
+                mx += 0.5f
+            }
+            var mz = 0.5f
+            while (mz < room.depthM) {
+                val gz = top + mz * ppm
+                val isMajor = (mz % 1.0f) < 0.01f
+                drawLine(
+                    color = gridColor.copy(alpha = if (isMajor) 0.55f else 0.25f),
+                    start = Offset(left, gz),
+                    end = Offset(left + rw, gz),
+                    strokeWidth = if (isMajor) 1.5f else 1f,
+                )
+                mz += 0.5f
+            }
+
+            // Furniture footprints
+            val itemTextPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 22f
+                textAlign = android.graphics.Paint.Align.CENTER
+                color = android.graphics.Color.WHITE
+                isFakeBoldText = true
+            }
+            for (item in lvl.items) {
+                val cat = currentCatalog[item.modelId]
+                val isSelected = item.instanceId == selectedInstanceId
+                val wPx = ((cat?.widthM ?: 0.6f) * item.scale * ppm).coerceAtLeast(24f)
+                val dPx = ((cat?.depthM ?: 0.6f) * item.scale * ppm).coerceAtLeast(24f)
+                val ix = cx + item.x * ppm
+                val iz = cy + item.z * ppm
+                rotate(degrees = -item.rotationDeg, pivot = Offset(ix, iz)) {
+                    drawRoundRect(
+                        color = if (isSelected) accentColor.copy(alpha = 0.9f) else primaryColor.copy(alpha = 0.8f),
+                        topLeft = Offset(ix - wPx * 0.5f, iz - dPx * 0.5f),
+                        size = Size(wPx, dPx),
+                        cornerRadius = CornerRadius(8f, 8f),
+                    )
+                    drawRoundRect(
+                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.65f),
+                        topLeft = Offset(ix - wPx * 0.5f, iz - dPx * 0.5f),
+                        size = Size(wPx, dPx),
+                        cornerRadius = CornerRadius(8f, 8f),
+                        style = Stroke(width = if (isSelected) 4.5f else 2f),
+                    )
+                    val arrow = Path().apply {
+                        moveTo(ix - 8f, iz + dPx * 0.5f - 10f)
+                        lineTo(ix, iz + dPx * 0.5f - 2f)
+                        lineTo(ix + 8f, iz + dPx * 0.5f - 10f)
+                    }
+                    drawPath(arrow, color = Color.White, style = Stroke(width = 3f))
+                }
+                if (wPx > 56f) {
+                    drawContext.canvas.nativeCanvas.drawText((cat?.namePt ?: "Item").take(10), ix, iz + 8f, itemTextPaint)
+                }
+            }
+
+            // Freeform walls
+            for (wall in lvl.walls) {
+                val isSel = wall.id == selectedWallId
+                val sx1 = cx + wall.x1 * ppm
+                val sy1 = cy + wall.z1 * ppm
+                val sx2 = cx + wall.x2 * ppm
+                val sy2 = cy + wall.z2 * ppm
+                drawLine(
+                    color = if (isSel) accentColor else Color(0xFF222C36),
+                    start = Offset(sx1, sy1),
+                    end = Offset(sx2, sy2),
+                    strokeWidth = (wall.thickness * ppm).coerceAtLeast(10f),
+                    cap = StrokeCap.Square,
+                )
+            }
+
+            // Openings (doors with swing arcs & glass windows)
+            for (op in lvl.openings) {
+                val wall = lvl.walls.firstOrNull { it.id == op.wallId } ?: continue
+                val isSel = op.id == selectedOpeningId
+                val px = cx + (wall.x1 + (wall.x2 - wall.x1) * op.t) * ppm
+                val py = cy + (wall.z1 + (wall.z2 - wall.z1) * op.t) * ppm
+                val angleDeg = Math.toDegrees(wall.angleRad.toDouble()).toFloat()
+                val ow = op.widthM * ppm
+                val ot = (wall.thickness * ppm + 4f).coerceAtLeast(14f)
+
+                rotate(degrees = angleDeg, pivot = Offset(px, py)) {
+                    drawRect(
+                        color = bgColor,
+                        topLeft = Offset(px - ow * 0.5f, py - ot * 0.5f),
+                        size = Size(ow, ot),
+                    )
+                    if (op.type.isDoor) {
+                        val dc = if (isSel) Color(0xFFE53935) else accentColor
+                        drawLine(dc, Offset(px - ow * 0.5f, py), Offset(px - ow * 0.5f, py + ow * 0.85f), strokeWidth = 4f)
+                        drawArc(
+                            color = dc,
+                            startAngle = 0f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            topLeft = Offset(px - ow * 1.35f, py - ow * 0.85f),
+                            size = Size(ow * 1.7f, ow * 1.7f),
+                            style = Stroke(width = 2.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
+                        )
+                    } else {
+                        val wc = if (isSel) accentColor else Color(0xFF2889A8)
+                        drawLine(wc, Offset(px - ow * 0.5f, py - 4f), Offset(px + ow * 0.5f, py - 4f), strokeWidth = 5f)
+                        drawLine(wc, Offset(px - ow * 0.5f, py + 4f), Offset(px + ow * 0.5f, py + 4f), strokeWidth = 5f)
+                    }
+                }
+            }
+
+            // Custom dimension lines
+            val dimPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 24f
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.MONOSPACE
+                isFakeBoldText = true
+                color = android.graphics.Color.parseColor("#B84D28")
+            }
+            for (dim in lvl.dimensions) {
+                val isSel = dim.id == selectedDimensionId
+                val sx1 = cx + dim.x1 * ppm
+                val sy1 = cy + dim.z1 * ppm
+                val sx2 = cx + dim.x2 * ppm
+                val sy2 = cy + dim.z2 * ppm
+                val c = if (isSel) Color(0xFFE53935) else accentColor
+                drawLine(c, Offset(sx1, sy1), Offset(sx2, sy2), strokeWidth = 3.5f)
+                drawCircle(c, radius = 7f, center = Offset(sx1, sy1))
+                drawCircle(c, radius = 7f, center = Offset(sx2, sy2))
+                drawContext.canvas.nativeCanvas.drawText(
+                    String.format(Locale.US, "%.2f m", dim.lengthM),
+                    (sx1 + sx2) * 0.5f,
+                    (sy1 + sy2) * 0.5f - 12f,
+                    dimPaint,
+                )
+            }
+
+            // Pending start marker for Wall / Dimension two-tap
+            pendingStart?.let { ps ->
+                val sx = cx + ps.x * ppm
+                val sy = cy + ps.y * ppm
+                drawCircle(accentColor, radius = 14f, center = Offset(sx, sy), style = Stroke(width = 3.5f))
+                drawCircle(accentColor, radius = 6f, center = Offset(sx, sy))
+            }
+
+            // Room Labels
+            val lblPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 28f
+                textAlign = android.graphics.Paint.Align.CENTER
+                isFakeBoldText = true
+            }
+            for (lbl in lvl.labels) {
+                val isSel = lbl.id == selectedLabelId
+                lblPaint.color = if (isSel) android.graphics.Color.parseColor("#C8643D") else android.graphics.Color.argb(
+                    235, (inkColor.red * 255).toInt(), (inkColor.green * 255).toInt(), (inkColor.blue * 255).toInt()
+                )
+                drawContext.canvas.nativeCanvas.drawText(lbl.text, cx + lbl.x * ppm, cy + lbl.z * ppm, lblPaint)
+            }
+
+            // Outer room dimension rulers
+            val outerPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 26f
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.MONOSPACE
+                color = android.graphics.Color.argb(
+                    200, (inkColor.red * 255).toInt(), (inkColor.green * 255).toInt(), (inkColor.blue * 255).toInt()
+                )
+            }
+            drawContext.canvas.nativeCanvas.drawText(
+                String.format(Locale.US, "%.1f m", room.widthM), cx, top - 22f, outerPaint,
+            )
+            drawContext.canvas.nativeCanvas.save()
+            drawContext.canvas.nativeCanvas.rotate(-90f, left - 26f, cy)
+            drawContext.canvas.nativeCanvas.drawText(
+                String.format(Locale.US, "%.1f m", room.depthM), left - 26f, cy + 8f, outerPaint,
+            )
+            drawContext.canvas.nativeCanvas.restore()
+
+            // Compact architectural Compass Rose (top-right)
+            val compX = size.width - 54f
+            val compY = 58f
+            drawCircle(primaryColor.copy(alpha = 0.7f), radius = 26f, center = Offset(compX, compY), style = Stroke(width = 2.5f))
+            rotate(degrees = room.compassAngleDeg, pivot = Offset(compX, compY)) {
+                val needle = Path().apply {
+                    moveTo(compX, compY - 21f)
+                    lineTo(compX - 6f, compY + 5f)
+                    lineTo(compX, compY)
+                    lineTo(compX + 6f, compY + 5f)
+                    close()
+                }
+                drawPath(needle, color = accentColor)
+            }
+            val nPaint = android.graphics.Paint().apply {
+                isAntiAlias = true
+                textSize = 18f
+                textAlign = android.graphics.Paint.Align.CENTER
+                isFakeBoldText = true
+                color = android.graphics.Color.parseColor("#175E74")
+            }
+            drawContext.canvas.nativeCanvas.drawText("N", compX, compY - 30f, nPaint)
+        }
+
+        val hintText = when (activeTool) {
+            PlanTool.SELECT -> if (snapToGrid) "Arraste móveis • Toque para selecionar" else "Movimento livre ativo"
+            PlanTool.WALL -> if (pendingStart == null) "Toque no ponto inicial da parede" else "Toque no ponto final da parede"
+            PlanTool.DOOR -> "Toque em uma parede para abrir uma porta"
+            PlanTool.WINDOW -> "Toque em uma parede para abrir uma janela"
+            PlanTool.DIMENSION -> if (pendingStart == null) "Toque no início da medição" else "Toque no fim da medição"
+            PlanTool.LABEL -> "Toque no local para adicionar um rótulo"
+        }
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
+            tonalElevation = 2.dp,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(12.dp),
+        ) {
+            Text(
+                text = hintText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun RoomMiniPlan(
+    project: RoomProject,
+    catalogMap: Map<String, CatalogItem>,
+    modifier: Modifier = Modifier,
+) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val floorColor = Color(project.floorStyle.baseHex)
+    val lvl = project.activeLevel()
+
+    Canvas(modifier = modifier) {
+        val pad = 8f
+        val availW = (size.width - pad * 2f).coerceAtLeast(20f)
+        val availH = (size.height - pad * 2f).coerceAtLeast(20f)
+        val ppm = min(availW / project.widthM, availH / project.depthM)
+        val rw = project.widthM * ppm
+        val rd = project.depthM * ppm
+        val left = (size.width - rw) * 0.5f
+        val top = (size.height - rd) * 0.5f
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+
+        drawRoundRect(
+            color = floorColor,
+            topLeft = Offset(left, top),
+            size = Size(rw, rd),
+            cornerRadius = CornerRadius(6f, 6f),
+        )
+        for (item in lvl.items) {
+            val cat = catalogMap[item.modelId]
+            val wPx = ((cat?.widthM ?: 0.5f) * item.scale * ppm).coerceAtLeast(6f)
+            val dPx = ((cat?.depthM ?: 0.5f) * item.scale * ppm).coerceAtLeast(6f)
+            val ix = cx + item.x * ppm
+            val iz = cy + item.z * ppm
+            rotate(degrees = -item.rotationDeg, pivot = Offset(ix, iz)) {
+                drawRoundRect(
+                    color = primaryColor.copy(alpha = 0.78f),
+                    topLeft = Offset(ix - wPx * 0.5f, iz - dPx * 0.5f),
+                    size = Size(wPx, dPx),
+                    cornerRadius = CornerRadius(3f, 3f),
+                )
+            }
+        }
+        for (w in lvl.walls) {
+            drawLine(
+                color = Color(0xFF283440),
+                start = Offset(cx + w.x1 * ppm, cy + w.z1 * ppm),
+                end = Offset(cx + w.x2 * ppm, cy + w.z2 * ppm),
+                strokeWidth = 3.5f,
+            )
+        }
+    }
+}

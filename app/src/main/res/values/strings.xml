@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">KHBuilder</string>
+    <string name="nav_catalog">Catálogo</string>
+    <string name="nav_builder">Estúdio 3D</string>
+    <string name="nav_projects">Projetos</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="search_placeholder">Buscar móvel, categoria ou autor…</string>
+    <string name="all_categories">Todos</string>
+    <string name="add_to_room">Adicionar ao Estúdio</string>
+    <string name="inspect_3d">Abrir em 3D</string>
+    <string name="no_results_title">Nenhum modelo encontrado</string>
+    <string name="no_results_body">Tente limpar a busca ou escolher outra categoria do catálogo.</string>
+    <string name="no_favorites_title">Nenhum favorito salvo</string>
+    <string name="no_favorites_body">Toque no coração em qualquer móvel do catálogo para acessá-lo rapidamente aqui.</string>
+    <string name="view_3d">Visão 3D</string>
+    <string name="view_2d">Planta 2D</string>
+    <string name="reset_camera">Centralizar</string>
+    <string name="auto_rotate">Girar</string>
+    <string name="wireframe">Malha</string>
+    <string name="room_settings">Ambiente</string>
+    <string name="add_furniture">Adicionar</string>
+    <string name="new_project">Novo Projeto</string>
+    <string name="duplicate">Duplicar</string>
+    <string name="delete">Remover</string>
+    <string name="rotate_left">Girar -45°</string>
+    <string name="rotate_right">Girar +45°</string>
+    <string name="save">Salvar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="create">Criar</string>
+    <string name="lighting_studio">Estúdio</string>
+    <string name="lighting_warm">Quente</string>
+    <string name="lighting_day">Dia</string>
+    <string name="lighting_blueprint">Planta</string>
+</resources>
