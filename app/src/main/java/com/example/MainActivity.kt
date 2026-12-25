@@ -75,6 +75,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.TakeoffCalculator
+import com.example.update.AutoUpdateGate
 import com.example.data.model.FloorStyle
 import com.example.data.model.LightingPreset
 import com.example.data.model.WallStyle
@@ -143,6 +144,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KhEngenhariaRoot() {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var manualUpdateTrigger by remember { mutableStateOf(0) }
+    var pendingUpdateToast by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -152,12 +155,19 @@ private fun KhEngenhariaRoot() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
+    AutoUpdateGate(
+        manualCheckTrigger = manualUpdateTrigger,
+        onManualCheckResult = { msg -> pendingUpdateToast = msg },
+    )
+
     val user = currentUser
     if (user == null) {
         AuthScreen(
             onAuthenticated = {
                 currentUser = Firebase.auth.currentUser
             },
+            onCheckUpdate = { manualUpdateTrigger++ },
+            updateStatusMessage = pendingUpdateToast,
         )
     } else {
         key(user.uid) {
@@ -167,11 +177,18 @@ private fun KhEngenhariaRoot() {
                 factory = KhWorkspaceViewModel.factory(app, user.uid),
             )
             val builderVm: KHBuilderViewModel = viewModel(key = "kh_builder_${user.uid}")
+            LaunchedEffect(pendingUpdateToast) {
+                pendingUpdateToast?.let { msg ->
+                    workspaceVm.showToast(msg)
+                    pendingUpdateToast = null
+                }
+            }
             KhAuthenticatedShell(
                 userName = user.displayName.orEmpty().ifBlank { "Kaio Henrique" },
                 userEmail = user.email.orEmpty(),
                 workspaceVm = workspaceVm,
                 builderVm = builderVm,
+                onCheckUpdate = { manualUpdateTrigger++ },
             )
         }
     }
@@ -183,6 +200,7 @@ private fun KhAuthenticatedShell(
     userEmail: String,
     workspaceVm: KhWorkspaceViewModel,
     builderVm: KHBuilderViewModel,
+    onCheckUpdate: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -415,6 +433,7 @@ private fun KhAuthenticatedShell(
                                 onOpenWorks = { navigateTab(WorksRoute) },
                                 onOpenTools = { navigateTab(ToolsRoute) },
                                 onOpenStudio3D = { navController.navigate(StudioRoute) { launchSingleTop = true } },
+                                onCheckUpdate = onCheckUpdate,
                                 onSignOut = {
                                     signOutFromKh(credentialManager = credentialManager, scope = scope)
                                 },

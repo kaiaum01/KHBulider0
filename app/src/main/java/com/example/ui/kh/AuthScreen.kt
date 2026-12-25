@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,16 +40,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
+import com.example.BuildConfig
 import com.example.R
 import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.getAppSigningDigest
 import com.example.firebase.onGoogleSignInClicked
 import com.example.ui.theme.KhBorder
 import com.example.ui.theme.KhDanger
@@ -65,13 +70,18 @@ import com.example.ui.theme.KhTextSecondary
 @Composable
 fun AuthScreen(
     onAuthenticated: () -> Unit,
+    onCheckUpdate: () -> Unit = {},
+    updateStatusMessage: String? = null,
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
+    val appSha1 = remember { getAppSigningDigest(context, "SHA-1") }
 
     var isBusy by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var shaCopied by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -127,7 +137,7 @@ fun AuthScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KhEyebrow("Painel Profissional")
-                KhStatusPill("v2.0", tone = KhBadgeTone.SAGE)
+                KhStatusPill("v${BuildConfig.VERSION_NAME}", tone = KhBadgeTone.SAGE)
             }
 
             Column(
@@ -194,12 +204,28 @@ fun AuthScreen(
                                 border = BorderStroke(1.dp, KhDanger.copy(alpha = 0.4f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(
-                                    text = errorMessage.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = KhDanger,
+                                Column(
                                     modifier = Modifier.padding(12.dp),
-                                )
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = errorMessage.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = KhDanger,
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(appSha1))
+                                            shaCopied = true
+                                        },
+                                        modifier = Modifier.height(48.dp),
+                                    ) {
+                                        Text(
+                                            text = if (shaCopied) "SHA-1 copiado!" else "Copiar SHA-1 deste APK",
+                                            color = KhSilverAccent,
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -264,8 +290,18 @@ fun AuthScreen(
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                TextButton(
+                    onClick = onCheckUpdate,
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text(
+                        text = updateStatusMessage ?: "Buscar atualização no GitHub",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = KhSage,
+                    )
+                }
                 Text(
                     text = "Kaio Henrique · Engenheiro Civil",
                     style = MaterialTheme.typography.labelMedium,

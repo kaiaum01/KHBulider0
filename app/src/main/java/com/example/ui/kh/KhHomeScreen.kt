@@ -95,6 +95,7 @@ fun KhHomeScreen(
     onOpenWorks: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenStudio3D: () -> Unit,
+    onCheckUpdate: () -> Unit = {},
     onSignOut: () -> Unit,
 ) {
     var showProfileMenu by remember { mutableStateOf(false) }
@@ -200,6 +201,14 @@ fun KhHomeScreen(
                                         }
                                     },
                                     onClick = { showProfileMenu = false },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Buscar atualização") },
+                                    leadingIcon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
+                                    onClick = {
+                                        showProfileMenu = false
+                                        onCheckUpdate()
+                                    },
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Sair da conta") },

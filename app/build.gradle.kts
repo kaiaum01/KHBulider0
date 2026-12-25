@@ -13,8 +13,10 @@ android {
         applicationId = "com.aistudio.khbuilder.mrxvpk"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
+        versionName = (project.findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.1"
+
+        buildConfigField("String", "GITHUB_REPO", "\"kaiaum01/KHBulider0\"")
 
         vectorDrawables {
             useSupportLibrary = true
