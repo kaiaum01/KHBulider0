@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTimestampsCreate(data) {
+      return ('createdAt' in data) && data.createdAt is timestamp && data.createdAt <= request.time &&
+             ('updatedAt' in data) && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsUpdate(data, oldData) {
+      return data.createdAt == oldData.createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidWork(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+             isOptString(data, 'sourceProjectId', 128) &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'address', 240) &&
+             isOptString(data, 'manager', 120) &&
+             isOptString(data, 'startDate', 20) &&
+             isOptString(data, 'endDate', 20) &&
+             (!('budget' in data) || (data.budget is number && data.budget >= 0 && data.budget <= 100000000)) &&
+             (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 60)) &&
+             (!('logs' in data) || (data.logs is list && data.logs.size() <= 120)) &&
+             (!('costs' in data) || (data.costs is list && data.costs.size() <= 150));
+    }
+
+    function isValidProposal(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.status in ['rascunho', 'enviada', 'aprovada', 'recusada'] &&
+             isOptString(data, 'code', 40) &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'clientContact', 120) &&
+             isOptString(data, 'serviceType', 80) &&
+             isOptString(data, 'projectId', 128) &&
+             isOptString(data, 'notes', 2000) &&
+             (!('bdiPercent' in data) || (data.bdiPercent is number && data.bdiPercent >= 0 && data.bdiPercent <= 200)) &&
+             (!('validityDays' in data) || (data.validityDays is int && data.validityDays >= 1 && data.validityDays <= 365)) &&
+             (!('totalAmount' in data) || (data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 100000000)) &&
+             (!('items' in data) || (data.items is list && data.items.size() <= 80));
+    }
+
+    function isValidInstallment(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+             data.status in ['pendente', 'paga'] &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'projectId', 128) &&
+             isOptString(data, 'dueDate', 20) &&
+             isOptString(data, 'paidDate', 20) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidAgendaEvent(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.kind in ['visita', 'prazo', 'entrega', 'reuniao'] &&
+             data.date is string && data.date.size() <= 20 &&
+             data.done is bool &&
+             isOptString(data, 'time', 16) &&
+             isOptString(data, 'location', 200) &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidVisitReport(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.visitDate is string && data.visitDate.size() <= 20 &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'address', 240) &&
+             isOptString(data, 'weather', 60) &&
+             isOptString(data, 'summary', 4000) &&
+             isOptString(data, 'recommendations', 4000) &&
+             (!('findings' in data) || (data.findings is list && data.findings.size() <= 60));
+    }
+
+    function isValidRoom3DSummary(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+             data.widthM is number && data.widthM >= 1 && data.widthM <= 50 &&
+             data.depthM is number && data.depthM >= 1 && data.depthM <= 50 &&
+             isOptString(data, 'linkedProjectId', 128) &&
+             isOptString(data, 'clientName', 140) &&
+             isOptString(data, 'floorStyle', 40) &&
+             isOptString(data, 'wallStyle', 40) &&
+             isOptString(data, 'notes', 2000) &&
+             (!('heightM' in data) || (data.heightM is number && data.heightM >= 1 && data.heightM <= 12)) &&
+             (!('wallCount' in data) || (data.wallCount is int && data.wallCount >= 0 && data.wallCount <= 500)) &&
+             (!('itemCount' in data) || (data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 500)) &&
+             (!('estimatedTotalBrl' in data) || (data.estimatedTotalBrl is number && data.estimatedTotalBrl >= 0));
+    }
+
+    function isValidDeliveryItem(data, userId) {
+      return data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 200 &&
+             data.done is bool &&
+             isOptString(data, 'projectTitle', 160) &&
+             isOptString(data, 'category', 60);
+    }
+
+    // --- User-Scoped Collections ---
+
+    match /users/{userId}/works/{workId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(workId);
+      allow create: if isOwner(userId) && isValidId(workId) &&
+                       isValidWork(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sourceProjectId', 'name', 'clientName', 'address', 'manager', 'startDate', 'endDate', 'budget', 'tasks', 'logs', 'costs', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(workId) &&
+                       isValidWork(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['sourceProjectId', 'name', 'clientName', 'address', 'manager', 'startDate', 'endDate', 'budget', 'tasks', 'logs', 'costs', 'updatedAt']);
+    }
+
+    match /users/{userId}/proposals/{proposalId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(proposalId);
+      allow create: if isOwner(userId) && isValidId(proposalId) &&
+                       isValidProposal(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'code', 'title', 'clientName', 'clientContact', 'serviceType', 'projectId', 'status', 'bdiPercent', 'validityDays', 'notes', 'items', 'totalAmount', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(proposalId) &&
+                       isValidProposal(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'title', 'clientName', 'clientContact', 'serviceType', 'projectId', 'status', 'bdiPercent', 'validityDays', 'notes', 'items', 'totalAmount', 'updatedAt']);
+    }
+
+    match /users/{userId}/installments/{installmentId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(installmentId);
+      allow create: if isOwner(userId) && isValidId(installmentId) &&
+                       isValidInstallment(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'clientName', 'projectId', 'amount', 'dueDate', 'paidDate', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(installmentId) &&
+                       isValidInstallment(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'projectId', 'amount', 'dueDate', 'paidDate', 'status', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/agendaEvents/{eventId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(eventId);
+      allow create: if isOwner(userId) && isValidId(eventId) &&
+                       isValidAgendaEvent(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'kind', 'date', 'done', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'kind', 'date', 'time', 'location', 'clientName', 'notes', 'done', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(eventId) &&
+                       isValidAgendaEvent(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'date', 'time', 'location', 'clientName', 'notes', 'done', 'updatedAt']);
+    }
+
+    match /users/{userId}/visitReports/{reportId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(reportId);
+      allow create: if isOwner(userId) && isValidId(reportId) &&
+                       isValidVisitReport(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'visitDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'clientName', 'address', 'visitDate', 'weather', 'summary', 'recommendations', 'findings', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(reportId) &&
+                       isValidVisitReport(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'address', 'visitDate', 'weather', 'summary', 'recommendations', 'findings', 'updatedAt']);
+    }
+
+    match /users/{userId}/rooms3d/{roomId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(roomId);
+      allow create: if isOwner(userId) && isValidId(roomId) &&
+                       isValidRoom3DSummary(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'widthM', 'depthM', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'linkedProjectId', 'name', 'clientName', 'widthM', 'depthM', 'heightM', 'floorStyle', 'wallStyle', 'wallCount', 'itemCount', 'estimatedTotalBrl', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(roomId) &&
+                       isValidRoom3DSummary(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['linkedProjectId', 'name', 'clientName', 'widthM', 'depthM', 'heightM', 'floorStyle', 'wallStyle', 'wallCount', 'itemCount', 'estimatedTotalBrl', 'notes', 'updatedAt']);
+    }
+
+    match /users/{userId}/deliveryChecklist/{itemId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(itemId);
+      allow create: if isOwner(userId) && isValidId(itemId) &&
+                       isValidDeliveryItem(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'label', 'done', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'projectTitle', 'label', 'category', 'done', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsCreate(incoming());
+      allow update: if isOwner(userId) && isValidId(itemId) &&
+                       isValidDeliveryItem(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['projectTitle', 'label', 'category', 'done', 'updatedAt']);
+    }
+  }
+}

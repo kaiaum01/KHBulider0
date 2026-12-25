@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "WorkRecord": {
+      "title": "WorkRecord",
+      "description": "Obra em andamento com cronograma, diário de obra e custos.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID do engenheiro proprietário." },
+        "sourceProjectId": { "type": "string", "description": "ID opcional do projeto no portal KH." },
+        "name": { "type": "string", "description": "Nome da obra." },
+        "clientName": { "type": "string", "description": "Nome do cliente." },
+        "address": { "type": "string", "description": "Endereço da obra." },
+        "manager": { "type": "string", "description": "Responsável técnico." },
+        "startDate": { "type": "string", "description": "Data de início (YYYY-MM-DD)." },
+        "endDate": { "type": "string", "description": "Data prevista de término (YYYY-MM-DD)." },
+        "budget": { "type": "number", "description": "Orçamento total previsto em BRL." },
+        "tasks": { "type": "array", "description": "Lista limitada de etapas/tarefas do cronograma." },
+        "logs": { "type": "array", "description": "Entradas do diário de obra." },
+        "costs": { "type": "array", "description": "Lançamentos de custos e pedidos." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Definido via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Definido via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "ProposalRecord": {
+      "title": "ProposalRecord",
+      "description": "Proposta comercial com itens, BDI e validade.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientContact": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "projectId": { "type": "string" },
+        "status": { "type": "string", "enum": ["rascunho", "enviada", "aprovada", "recusada"] },
+        "bdiPercent": { "type": "number" },
+        "validityDays": { "type": "integer" },
+        "notes": { "type": "string" },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "status", "createdAt", "updatedAt"]
+    },
+    "InstallmentRecord": {
+      "title": "InstallmentRecord",
+      "description": "Parcela financeira / recibo.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "clientName": { "type": "string" },
+        "projectId": { "type": "string" },
+        "amount": { "type": "number" },
+        "dueDate": { "type": "string" },
+        "paidDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["pendente", "paga"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "amount", "status", "createdAt", "updatedAt"]
+    },
+    "AgendaEventRecord": {
+      "title": "AgendaEventRecord",
+      "description": "Compromisso, visita técnica ou prazo de prefeitura.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "kind": { "type": "string", "enum": ["visita", "prazo", "entrega", "reuniao"] },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "location": { "type": "string" },
+        "clientName": { "type": "string" },
+        "notes": { "type": "string" },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "kind", "date", "done", "createdAt", "updatedAt"]
+    },
+    "VisitReportRecord": {
+      "title": "VisitReportRecord",
+      "description": "Relatório técnico de visita de campo.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "clientName": { "type": "string" },
+        "address": { "type": "string" },
+        "visitDate": { "type": "string" },
+        "weather": { "type": "string" },
+        "summary": { "type": "string" },
+        "recommendations": { "type": "string" },
+        "findings": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "visitDate", "createdAt", "updatedAt"]
+    },
+    "Room3DSummary": {
+      "title": "Room3DSummary",
+      "description": "Resumo na nuvem de projeto 3D KHBuilder vinculado.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "linkedProjectId": { "type": "string" },
+        "name": { "type": "string" },
+        "clientName": { "type": "string" },
+        "widthM": { "type": "number" },
+        "depthM": { "type": "number" },
+        "heightM": { "type": "number" },
+        "floorStyle": { "type": "string" },
+        "wallStyle": { "type": "string" },
+        "wallCount": { "type": "integer" },
+        "itemCount": { "type": "integer" },
+        "estimatedTotalBrl": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "widthM", "depthM", "createdAt", "updatedAt"]
+    },
+    "DeliveryChecklistItem": {
+      "title": "DeliveryChecklistItem",
+      "description": "Item do checklist de entrega técnica.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectTitle": { "type": "string" },
+        "label": { "type": "string" },
+        "category": { "type": "string" },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "done", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/works/{workId}": {
+      "schema": { "$ref": "#/entities/WorkRecord" },
+      "description": "Obras gerenciadas pelo engenheiro autenticado."
+    },
+    "/users/{userId}/proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/ProposalRecord" },
+      "description": "Propostas comerciais."
+    },
+    "/users/{userId}/installments/{installmentId}": {
+      "schema": { "$ref": "#/entities/InstallmentRecord" },
+      "description": "Parcelas financeiras e recibos."
+    },
+    "/users/{userId}/agendaEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AgendaEventRecord" },
+      "description": "Agenda técnica de prazos e visitas."
+    },
+    "/users/{userId}/visitReports/{reportId}": {
+      "schema": { "$ref": "#/entities/VisitReportRecord" },
+      "description": "Relatórios técnicos de vistoria."
+    },
+    "/users/{userId}/rooms3d/{roomId}": {
+      "schema": { "$ref": "#/entities/Room3DSummary" },
+      "description": "Resumo de cenas KHBuilder 3D."
+    },
+    "/users/{userId}/deliveryChecklist/{itemId}": {
+      "schema": { "$ref": "#/entities/DeliveryChecklistItem" },
+      "description": "Itens do checklist de entrega."
+    }
+  }
+}

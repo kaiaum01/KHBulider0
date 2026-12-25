@@ -1,8 +1,13 @@
 <resources>
-    <string name="app_name">KHBuilder</string>
+    <string name="app_name">KH Engenharia</string>
+    <string name="portal_firestore_database_id" translatable="false">ai-studio-khengenharia-f4ccce38-080a-4a1a-a87c-8c424088926b</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_clients">Clientes</string>
     <string name="nav_catalog">Catálogo</string>
     <string name="nav_builder">Estúdio 3D</string>
     <string name="nav_projects">Projetos</string>
+    <string name="nav_works">Obras</string>
+    <string name="nav_tools">Ferram.</string>
     <string name="nav_favorites">Favoritos</string>
     <string name="search_placeholder">Buscar móvel, categoria ou autor…</string>
     <string name="all_categories">Todos</string>

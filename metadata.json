@@ -1,6 +1,6 @@
 {
-  "name": "KHBuilder",
-  "description": "Catálogo interativo e construtor de ambientes 3D com 123 modelos reais OBJ/MTL, texturas, inspetor 3D e editor de planta baixa.",
+  "name": "KH Engenharia",
+  "description": "Super-app de trabalho da KH Engenharia (CREA-PR PR-232385/D): clientes, projetos, obras, contratos, propostas, financeiro, agenda, relatórios de visita e estúdio 3D KHBuilder.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

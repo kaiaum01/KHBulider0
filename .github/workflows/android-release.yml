@@ -1,4 +1,4 @@
-name: Build e Release Android (KHBuilder)
+name: Build e Release Android (KH Engenharia)
 
 on:
   push:
@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v1.0.0)'
+        description: 'Tag da release (ex: v2.0.0)'
         required: false
-        default: 'v1.0.0'
+        default: 'v2.0.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -94,10 +94,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v1.0.0"
+            TAG="v2.0.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          echo "tag=${SAFE_TAG:-v1.0.0}" >> "$GITHUB_OUTPUT"
+          echo "tag=${SAFE_TAG:-v2.0.0}" >> "$GITHUB_OUTPUT"
 
       - name: Compilar APK Release
         run: ./gradlew assembleRelease --stacktrace
@@ -108,13 +108,13 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "APK encontrado: $APK_SRC"
-          cp "$APK_SRC" "KHBuilder-${RELEASE_TAG}.apk"
+          cp "$APK_SRC" "KH-Engenharia-${RELEASE_TAG}.apk"
 
       - name: Enviar APK como artefato da execução
         uses: actions/upload-artifact@v4
         with:
-          name: KHBuilder-${{ steps.version.outputs.tag }}
-          path: KHBuilder-${{ steps.version.outputs.tag }}.apk
+          name: KH-Engenharia-${{ steps.version.outputs.tag }}
+          path: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           if-no-files-found: error
 
       - name: Publicar Release no GitHub
@@ -122,19 +122,21 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: KHBuilder ${{ steps.version.outputs.tag }}
+          name: KH Engenharia ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: KHBuilder-${{ steps.version.outputs.tag }}.apk
+          files: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           body: |
-            ## KHBuilder ${{ steps.version.outputs.tag }} (Android)
+            ## KH Engenharia ${{ steps.version.outputs.tag }} (Android)
 
-            Aplicativo nativo Android (Kotlin + Jetpack Compose + OpenGL ES 2.0) para planejamento de ambientes 3D e projetos de obra.
+            Super-app oficial da **KH Engenharia** (`CREA-PR PR-232385/D · Umuarama, PR`), com identidade visual escura obsidiana, prata e sálvia sincronizada ao portal web.
 
-            ### Destaques
-            - **Projetos** com múltiplas plantas, andares, cliente, checklist e backup/importação JSON
-            - **Estúdio 3D / Planta 2D** com 123 modelos 3D reais (OBJ/MTL + texturas), 16 texturas Sweet Home 3D, paredes, portas, janelas, cotas, rótulos, bússola solar, desfazer/refazer e edição precisa
-            - **Catálogo** pesquisável com filtro de categorias, licenças e favoritos integrados
-            - **Quantitativo & Orçamento** automático em R$ com exportação de relatório TXT e planta PNG
+            ### Destaques v2.0.0
+            - **Login Google seguro (Credential Manager)** conectado ao mesmo Firebase do portal KH Engenharia
+            - **Clientes, Dossiês & Solicitações** em tempo real (aprovação de acesso, pedidos viram projetos em 1 toque, WhatsApp/ligação)
+            - **Obras, Cronograma, Diário de Obra & Custos** com planejado vs. realizado e exportação de relatório PDF/DOCX
+            - **Contratos (5 modelos oficiais), Propostas com BDI, Financeiro & Recibos** com exportação **PDF** e **DOCX**
+            - **Relatório de Visita Técnica** (Photo Picker sem permissões amplas), **Agenda** e **Calculadoras + Checklist de Entrega**
+            - **Estúdio 3D KHBuilder integrado** (123 modelos OBJ/MTL, 16 texturas, planta 2D, quantitativo com botão para gerar proposta)
 
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).

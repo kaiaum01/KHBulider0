@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_khbuilder_foreground_1798136028160"
+        android:drawable="@drawable/ic_kh_engenharia_foreground_1798164259395"
         android:gravity="center" />
 </layer-list>
