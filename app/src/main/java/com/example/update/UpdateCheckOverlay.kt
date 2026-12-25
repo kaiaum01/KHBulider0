@@ -127,6 +127,7 @@ fun AutoUpdateGate(
     // Automatic check on app startup before user dives into the app
     LaunchedEffect(Unit) {
         AppUpdateManager.cleanupOldApks(context)
+        if (!com.example.settings.AppPreferences.get(context).autoCheckUpdates) return@LaunchedEffect
         val info = AppUpdateManager.checkForUpdate(context).getOrNull()
         if (info != null) {
             uiState = UpdateUiState.Available(info)

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.RequestQuote
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,6 +98,7 @@ fun KhToolsScreen(
     onOpenStudio3D: () -> Unit,
     onOpenTakeoff3D: () -> Unit,
     onOpenBim: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     var activeModule by remember { mutableStateOf(KhToolModule.HUB) }
@@ -219,6 +221,23 @@ fun KhToolsScreen(
                         icon = Icons.Filled.Description,
                         tag = "tool_bim_ifc",
                         onClick = onOpenBim,
+                    )
+                }
+                item {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "SISTEMA & CONTA",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = KhSage,
+                    )
+                }
+                item {
+                    ToolHubRow(
+                        title = "Configurações do App",
+                        subtitle = "Atualizações, BDI, BIM/IFC, 3D, dados profissionais e SHA-1",
+                        icon = Icons.Filled.Settings,
+                        tag = "tool_settings",
+                        onClick = onOpenSettings,
                     )
                 }
             }

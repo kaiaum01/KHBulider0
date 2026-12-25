@@ -121,6 +121,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object CatalogRoute
 @Serializable data object TakeoffRoute
 @Serializable data object BimRoute
+@Serializable data object SettingsRoute
 @Serializable data class InspectorRoute(val modelId: String)
 
 private data class NavTab(
@@ -242,7 +243,16 @@ private fun KhAuthenticatedShell(
             destination?.hasRoute<BimRoute>() == true ||
             destination?.hasRoute<InspectorRoute>() == true
 
+    val isSettingsScreen = destination?.hasRoute<SettingsRoute>() == true
+    val hidePrimaryChrome = isBuilderSubScreen || isSettingsScreen
     val isInspector = destination?.hasRoute<InspectorRoute>() == true
+
+    val appPrefs by com.example.settings.AppPreferences.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        val loaded = com.example.settings.AppPreferences.get(context)
+        builderVm.setSnapToGrid(loaded.defaultSnapToGrid)
+        builderVm.setLightingPreset(loaded.defaultLightingPreset)
+    }
 
     val tabs = remember {
         listOf(
@@ -281,7 +291,7 @@ private fun KhAuthenticatedShell(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp && !isBuilderSubScreen
+        val useRail = maxWidth >= 600.dp && !hidePrimaryChrome
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -289,7 +299,7 @@ private fun KhAuthenticatedShell(
             contentWindowInsets = if (isInspector) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                if (!isBuilderSubScreen && !useRail) {
+                if (!hidePrimaryChrome && !useRail) {
                     NavigationBar(
                         containerColor = KhSurface,
                         tonalElevation = 0.dp,
@@ -326,7 +336,7 @@ private fun KhAuthenticatedShell(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                KhOfflineBanner(visible = !isOnline)
+                KhOfflineBanner(visible = !isOnline && appPrefs.showOfflineBanner)
 
                 // Contextual sub-bar when inside the KHBuilder 3D suite
                 if (isBuilderSubScreen && !isInspector) {
@@ -442,6 +452,7 @@ private fun KhAuthenticatedShell(
                                 onOpenWorks = { navigateTab(WorksRoute) },
                                 onOpenTools = { navigateTab(ToolsRoute) },
                                 onOpenStudio3D = { navController.navigate(StudioRoute) { launchSingleTop = true } },
+                                onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                                 onCheckUpdate = onCheckUpdate,
                                 onSignOut = {
                                     signOutFromKh(credentialManager = credentialManager, scope = scope)
@@ -531,7 +542,30 @@ private fun KhAuthenticatedShell(
                                 onOpenStudio3D = { navController.navigate(StudioRoute) { launchSingleTop = true } },
                                 onOpenTakeoff3D = { navController.navigate(TakeoffRoute) { launchSingleTop = true } },
                                 onOpenBim = { navController.navigate(BimRoute) { launchSingleTop = true } },
+                                onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                                 onShowMessage = workspaceVm::showToast,
+                            )
+                        }
+
+                        composable<SettingsRoute> {
+                            com.example.ui.kh.KhSettingsScreen(
+                                userName = userName,
+                                userEmail = userEmail,
+                                isOnline = isOnline,
+                                isAdminVerified = isAdminVerified,
+                                appPrefs = appPrefs,
+                                contractorSettings = contractorSettings,
+                                onSaveContractorSettings = workspaceVm::saveContractorSettings,
+                                onApplyBuilderPrefs = { snap, lighting ->
+                                    builderVm.setSnapToGrid(snap)
+                                    builderVm.setLightingPreset(lighting)
+                                },
+                                onCheckUpdate = onCheckUpdate,
+                                onShowMessage = workspaceVm::showToast,
+                                onSignOut = {
+                                    signOutFromKh(credentialManager = credentialManager, scope = scope)
+                                },
+                                onBack = { navController.popBackStack() },
                             )
                         }
 

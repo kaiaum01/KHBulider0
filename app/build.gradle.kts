@@ -13,8 +13,8 @@ android {
         applicationId = "com.aistudio.khbuilder.mrxvpk"
         minSdk = 26
         targetSdk = 36
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
-        versionName = (project.findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.1.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 5
+        versionName = (project.findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.1.1"
 
         buildConfigField("String", "GITHUB_REPO", "\"kaiaum01/KHBulider0\"")
 

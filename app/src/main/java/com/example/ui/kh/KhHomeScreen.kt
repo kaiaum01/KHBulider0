@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PendingActions
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +96,7 @@ fun KhHomeScreen(
     onOpenWorks: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenStudio3D: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
     onSignOut: () -> Unit,
 ) {
@@ -169,47 +171,66 @@ fun KhHomeScreen(
                                 color = KhSilverAccent,
                             )
                         }
-                        Box {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
-                                onClick = { showProfileMenu = true },
-                                modifier = Modifier.testTag("home_profile_button"),
+                                onClick = onOpenSettings,
+                                modifier = Modifier.testTag("home_settings_button"),
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = KhSurfaceElevated,
-                                    border = BorderStroke(1.dp, KhSage.copy(alpha = 0.5f)),
-                                    modifier = Modifier.size(36.dp),
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = "Configurações",
+                                    tint = KhSilverAccent,
+                                )
+                            }
+                            Box {
+                                IconButton(
+                                    onClick = { showProfileMenu = true },
+                                    modifier = Modifier.testTag("home_profile_button"),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = (userName.firstOrNull() ?: 'K').uppercaseChar().toString(),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = KhSage,
-                                        )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = KhSurfaceElevated,
+                                        border = BorderStroke(1.dp, KhSage.copy(alpha = 0.5f)),
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = (userName.firstOrNull() ?: 'K').uppercaseChar().toString(),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = KhSage,
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            DropdownMenu(
-                                expanded = showProfileMenu,
-                                onDismissRequest = { showProfileMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(userName.ifBlank { "Kaio Henrique" }, fontWeight = FontWeight.SemiBold)
-                                            Text(userEmail, style = MaterialTheme.typography.bodySmall, color = KhTextMuted)
-                                        }
-                                    },
-                                    onClick = { showProfileMenu = false },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Buscar atualização") },
-                                    leadingIcon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
-                                    onClick = {
-                                        showProfileMenu = false
-                                        onCheckUpdate()
-                                    },
-                                )
+                                DropdownMenu(
+                                    expanded = showProfileMenu,
+                                    onDismissRequest = { showProfileMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(userName.ifBlank { "Kaio Henrique" }, fontWeight = FontWeight.SemiBold)
+                                                Text(userEmail, style = MaterialTheme.typography.bodySmall, color = KhTextMuted)
+                                            }
+                                        },
+                                        onClick = { showProfileMenu = false },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Configurações") },
+                                        leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                                        onClick = {
+                                            showProfileMenu = false
+                                            onOpenSettings()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Buscar atualização") },
+                                        leadingIcon = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
+                                        onClick = {
+                                            showProfileMenu = false
+                                            onCheckUpdate()
+                                        },
+                                    )
                                 DropdownMenuItem(
                                     text = { Text("Sair da conta") },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
@@ -218,6 +239,7 @@ fun KhHomeScreen(
                                         onSignOut()
                                     },
                                 )
+                                }
                             }
                         }
                     }

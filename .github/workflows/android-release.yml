@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.1.0)'
+        description: 'Tag da release (ex: v2.1.1)'
         required: false
-        default: 'v2.1.0'
+        default: 'v2.1.1'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +126,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.1.0"
+            TAG="v2.1.1"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.1.0}"
+          SAFE_TAG="${SAFE_TAG:-v2.1.1}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -174,7 +174,8 @@ jobs:
             Super-app administrativo **KH Admin** (`KH Engenharia · CREA-PR PR-232385/D · Umuarama, PR`), com nova identidade visual metálica e sincronização em tempo real com o portal web.
 
             ### Novidades
-            - **Nova marca KH Admin** com o novo logotipo e ícone adaptativo metálico **KH**
+            - **Menu completo de Configurações do App** (preferências de auto-update, banner offline, BDI/validade padrão de propostas, esquema IFC, snap e iluminação do Estúdio 3D, dados profissionais do portal/PDF/DOCX/IFC, SHA-1 e gestão da conta)
+            - **Marca KH Admin** com o logotipo e ícone adaptativo metálico **KH**
             - **Módulo BIM & IFC4 completo** (exportação ISO 16739-1 `.ifc` a partir do KHBuilder 3D e importação/inspeção de arquivos `IFC2X3`/`IFC4`/`IFC4X3`)
             - **Auto-update integrado** via GitHub Releases (verifica na abertura do app, baixa com progresso e valida pacote/versão/assinatura antes de instalar)
             - **Login Google reforçado** com fallback automático para aparelhos Xiaomi/HyperOS e botão para copiar o SHA-1 do APK em caso de erro

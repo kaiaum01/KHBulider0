@@ -92,7 +92,13 @@ fun ProposalsToolView(
     var client by remember { mutableStateOf("") }
     var itemDesc by remember { mutableStateOf("Projeto arquitetônico completo") }
     var itemValue by remember { mutableStateOf("") }
-    var bdiPct by remember { mutableStateOf("15") }
+    val defaultBdi = remember { com.example.settings.AppPreferences.get(context).defaultBdiPercent }
+    var bdiPct by remember {
+        mutableStateOf(
+            if (defaultBdi % 1.0 == 0.0) defaultBdi.toInt().toString()
+            else String.format(Locale.US, "%.1f", defaultBdi),
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(KhObsidianBg)) {
         TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp).height(48.dp)) {
@@ -117,7 +123,7 @@ fun ProposalsToolView(
                             onClick = {
                                 if (title.isNotBlank()) {
                                     val base = itemValue.replace(",", ".").toDoubleOrNull() ?: 0.0
-                                    val bdi = bdiPct.replace(",", ".").toDoubleOrNull() ?: 15.0
+                                    val bdi = bdiPct.replace(",", ".").toDoubleOrNull() ?: defaultBdi
                                     onSaveProposal(
                                         KhProposal(
                                             title = title.trim(),

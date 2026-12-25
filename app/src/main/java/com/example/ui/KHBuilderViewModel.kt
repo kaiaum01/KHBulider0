@@ -164,6 +164,10 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         _state.value = _state.value.copy(snapToGrid = !_state.value.snapToGrid)
     }
 
+    fun setSnapToGrid(enabled: Boolean) {
+        _state.value = _state.value.copy(snapToGrid = enabled)
+    }
+
     fun toggleShowAllLevels() {
         _state.value = _state.value.copy(showAllLevels = !_state.value.showAllLevels)
     }

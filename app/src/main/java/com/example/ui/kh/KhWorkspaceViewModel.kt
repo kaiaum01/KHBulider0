@@ -41,6 +41,7 @@ class KhWorkspaceViewModel(
     val userId: String,
 ) : ViewModel() {
 
+    private val appContext = application.applicationContext
     private val portalRepo = PortalRepository(application)
     private val workspaceRepo = WorkspaceRepository(application, userId)
 
@@ -372,7 +373,8 @@ class KhWorkspaceViewModel(
                 unitPrice = 0.0,
             )
         }
-        val bdi = 15.0
+        val prefs = com.example.settings.AppPreferences.get(appContext)
+        val bdi = prefs.defaultBdiPercent
         val subtotal = items.sumOf { it.subtotal }
         val total = subtotal * (1.0 + bdi / 100.0)
         val rawItems = items.map {
@@ -389,7 +391,7 @@ class KhWorkspaceViewModel(
             serviceType = "arquitetonico",
             status = "rascunho",
             bdiPercent = bdi,
-            validityDays = 15L,
+            validityDays = prefs.defaultProposalValidityDays.toLong(),
             notes = "Gerada automaticamente a partir do quantitativo 3D KHBuilder (${String.format("%.1f", takeoff.floorAreaSqM)} m²).",
             items = rawItems,
             totalAmount = total,
