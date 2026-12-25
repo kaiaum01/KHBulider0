@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KH Engenharia"
+rootProject.name = "KH Admin"
 include(":app")

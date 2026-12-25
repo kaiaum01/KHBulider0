@@ -1,4 +1,4 @@
-name: Build e Release Android (KH Engenharia)
+name: Build e Release Android (KH Admin)
 
 on:
   push:
@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.0.1)'
+        description: 'Tag da release (ex: v2.1.0)'
         required: false
-        default: 'v2.0.1'
+        default: 'v2.1.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +126,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.0.1"
+            TAG="v2.1.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.0.1}"
+          SAFE_TAG="${SAFE_TAG:-v2.1.0}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -150,13 +150,13 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "APK encontrado: $APK_SRC"
-          cp "$APK_SRC" "KH-Engenharia-${RELEASE_TAG}.apk"
+          cp "$APK_SRC" "KH-Admin-${RELEASE_TAG}.apk"
 
       - name: Enviar APK como artefato da execução
         uses: actions/upload-artifact@v4
         with:
-          name: KH-Engenharia-${{ steps.version.outputs.tag }}
-          path: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
+          name: KH-Admin-${{ steps.version.outputs.tag }}
+          path: KH-Admin-${{ steps.version.outputs.tag }}.apk
           if-no-files-found: error
 
       - name: Publicar Release no GitHub
@@ -164,17 +164,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: KH Engenharia ${{ steps.version.outputs.tag }}
+          name: KH Admin ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
+          files: KH-Admin-${{ steps.version.outputs.tag }}.apk
           body: |
-            ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
+            ## KH Admin ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            Super-app oficial da **KH Engenharia** (`CREA-PR PR-232385/D · Umuarama, PR`), com identidade visual escura obsidiana, prata e sálvia sincronizada ao portal web.
+            Super-app administrativo **KH Admin** (`KH Engenharia · CREA-PR PR-232385/D · Umuarama, PR`), com nova identidade visual metálica e sincronização em tempo real com o portal web.
 
             ### Novidades
-            - **Auto-update integrado** via GitHub Releases (verifica na abertura do app, baixa com progresso e valida pacote/versão/assinatura antes de instalar para evitar conflitos)
+            - **Nova marca KH Admin** com o novo logotipo e ícone adaptativo metálico **KH**
+            - **Módulo BIM & IFC4 completo** (exportação ISO 16739-1 `.ifc` a partir do KHBuilder 3D e importação/inspeção de arquivos `IFC2X3`/`IFC4`/`IFC4X3`)
+            - **Auto-update integrado** via GitHub Releases (verifica na abertura do app, baixa com progresso e valida pacote/versão/assinatura antes de instalar)
             - **Login Google reforçado** com fallback automático para aparelhos Xiaomi/HyperOS e botão para copiar o SHA-1 do APK em caso de erro
             - **Clientes, Dossiês, Projetos, Obras, Contratos, Propostas, Financeiro, Visita Técnica, Agenda e Estúdio 3D KHBuilder**
 

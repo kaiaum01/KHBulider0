@@ -82,6 +82,7 @@ import com.example.data.model.WallStyle
 import com.example.firebase.signOutFromKh
 import com.example.ui.KHBuilderViewModel
 import com.example.ui.kh.AuthScreen
+import com.example.ui.kh.KhBimScreen
 import com.example.ui.kh.KhClientsScreen
 import com.example.ui.kh.KhHomeScreen
 import com.example.ui.kh.KhOfflineBanner
@@ -119,6 +120,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object StudioRoute
 @Serializable data object CatalogRoute
 @Serializable data object TakeoffRoute
+@Serializable data object BimRoute
 @Serializable data class InspectorRoute(val modelId: String)
 
 private data class NavTab(
@@ -237,6 +239,7 @@ private fun KhAuthenticatedShell(
             destination?.hasRoute<StudioRoute>() == true ||
             destination?.hasRoute<CatalogRoute>() == true ||
             destination?.hasRoute<TakeoffRoute>() == true ||
+            destination?.hasRoute<BimRoute>() == true ||
             destination?.hasRoute<InspectorRoute>() == true
 
     val isInspector = destination?.hasRoute<InspectorRoute>() == true
@@ -345,7 +348,7 @@ private fun KhAuthenticatedShell(
                                 IconButton(onClick = { navController.popBackStack() }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Voltar ao KH Engenharia",
+                                        contentDescription = "Voltar ao KH Admin",
                                         tint = KhSage,
                                     )
                                 }
@@ -367,6 +370,12 @@ private fun KhAuthenticatedShell(
                                     modifier = Modifier.height(48.dp),
                                 ) {
                                     Text("Orçar", color = KhSage)
+                                }
+                                TextButton(
+                                    onClick = { navController.navigate(BimRoute) { launchSingleTop = true } },
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text("IFC", color = KhSage)
                                 }
                                 if (destination?.hasRoute<TakeoffRoute>() == true && activeRoom != null) {
                                     TextButton(
@@ -521,6 +530,20 @@ private fun KhAuthenticatedShell(
                                 onSeedDeliveryChecklist = workspaceVm::seedDefaultDeliveryChecklist,
                                 onOpenStudio3D = { navController.navigate(StudioRoute) { launchSingleTop = true } },
                                 onOpenTakeoff3D = { navController.navigate(TakeoffRoute) { launchSingleTop = true } },
+                                onOpenBim = { navController.navigate(BimRoute) { launchSingleTop = true } },
+                                onShowMessage = workspaceVm::showToast,
+                            )
+                        }
+
+                        composable<BimRoute> {
+                            KhBimScreen(
+                                rooms = builderState.projects,
+                                activeRoom = builderState.activeProject,
+                                catalogMap = builderState.catalogMap,
+                                contractorSettings = contractorSettings,
+                                onSelectRoom = builderVm::selectProject,
+                                onOpenStudio = { navController.navigate(StudioRoute) { launchSingleTop = true } },
+                                onBack = { navController.popBackStack() },
                                 onShowMessage = workspaceVm::showToast,
                             )
                         }

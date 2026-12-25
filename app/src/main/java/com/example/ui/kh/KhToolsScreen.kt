@@ -96,6 +96,7 @@ fun KhToolsScreen(
     onSeedDeliveryChecklist: (String) -> Unit,
     onOpenStudio3D: () -> Unit,
     onOpenTakeoff3D: () -> Unit,
+    onOpenBim: () -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     var activeModule by remember { mutableStateOf(KhToolModule.HUB) }
@@ -210,6 +211,15 @@ fun KhToolsScreen(
                             }
                         }
                     }
+                }
+                item {
+                    ToolHubRow(
+                        title = "BIM & Arquivos IFC (IFC4)",
+                        subtitle = "Exportar/inspecionar .IFC para Revit, ArchiCAD e FreeCAD",
+                        icon = Icons.Filled.Description,
+                        tag = "tool_bim_ifc",
+                        onClick = onOpenBim,
+                    )
                 }
             }
         }

@@ -146,18 +146,18 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_kh_engenharia_foreground_1798164259395),
-                    contentDescription = "Logotipo KH Engenharia",
+                    painter = painterResource(id = R.drawable.ic_kh_admin_logo),
+                    contentDescription = "Logotipo KH Admin",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(84.dp)
+                        .size(88.dp)
                         .clip(RoundedCornerShape(20.dp)),
                 )
 
                 KhMetallicWordmark(
-                    text = "KH ENGENHARIA",
+                    text = "KH ADMIN",
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        letterSpacing = 2.2.sp,
+                        letterSpacing = 2.4.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )

@@ -153,15 +153,15 @@ fun KhHomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.ic_kh_engenharia_foreground_1798164259395),
-                                contentDescription = "Ícone KH Engenharia",
+                                painter = painterResource(id = R.drawable.ic_kh_admin_logo),
+                                contentDescription = "Ícone KH Admin",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                             )
                             Text(
-                                text = "KH ENGENHARIA",
+                                text = "KH ADMIN",
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     letterSpacing = 2.sp,
                                     fontWeight = FontWeight.Bold,
