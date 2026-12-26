@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - build/apk-2.4.0
     tags:
       - 'v*'
   workflow_dispatch:
@@ -154,6 +153,9 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "APK encontrado: $APK_SRC"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK_SRC" > "$RUNNER_TEMP/apk-certs.txt"
+          grep -i 'certificate SHA-1 digest: 8e33573e40a909ef46657d6e5e7380e5c00aefab' "$RUNNER_TEMP/apk-certs.txt"
           cp "$APK_SRC" "KH-Engenharia-${RELEASE_TAG}.apk"
 
       - name: Enviar APK como artefato da execução
