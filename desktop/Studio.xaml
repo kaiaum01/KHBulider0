@@ -123,7 +123,8 @@
      <Button Name="Budget" Content="Orçamento" ToolTip="Quantitativo de materiais e BDI"/>
      <Button Name="Settings" Content="Config." ToolTip="Preferências e dados do engenheiro"/>
      <Border Width="1" Background="#303A32" Margin="6,3"/>
-     <Button Name="Android" Content="App completo" Background="#312614" BorderBrush="#E0B06A" Foreground="#E0B06A"/>
+     <Button Name="Furniture" Content="Móveis" ToolTip="Catálogo 3D e preços"/>
+     <Button Name="Management" Content="Gestão" Background="#214333" BorderBrush="#8FC49E" Foreground="#C4F1CD"/>
      <Button Name="New" Content="Nova"/>
      <Button Name="Open" Content="Abrir"/>
      <Button Name="Save" Content="Salvar" Background="#1F2B21" BorderBrush="#465246" Foreground="#C0D0B8"/>
@@ -139,7 +140,7 @@
        <TextBlock Text="KH" FontSize="15" FontWeight="Bold" Foreground="#F0F1ED"/>
        <TextBlock Text=" ENGENHARIA" FontSize="13" FontWeight="SemiBold" Foreground="#AAB5AC"/>
        <Border Background="#1F2B21" BorderBrush="#303A32" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="8,0,0,0">
-        <TextBlock Text="PC v2.5.0" FontSize="10" FontWeight="SemiBold" Foreground="#C0D0B8"/>
+        <TextBlock Text="PC v2.6.0" FontSize="10" FontWeight="SemiBold" Foreground="#C0D0B8"/>
        </Border>
       </StackPanel>
       <TextBlock Text="Estúdio BIM 2D/3D · CREA-PR PR-232385/D" FontSize="10" Foreground="#8F9991"/>
@@ -223,7 +224,7 @@
       <StackPanel>
        <TextBlock Name="BudgetQuickTotal" Text="R$ —" FontSize="18" FontWeight="Bold" Foreground="#8FC49E"/>
        <TextBlock Name="BudgetQuickMeta" Text="Sem dados ainda." FontSize="11" Foreground="#AAB5AC" TextWrapping="Wrap" Margin="0,3,0,0"/>
-       <TextBlock Name="AndroidItemsNote" FontSize="10" Foreground="#9AB9C9" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+       <TextBlock Name="ItemsNote" FontSize="10" Foreground="#9AB9C9" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
       </StackPanel>
      </Border>
 

@@ -624,7 +624,7 @@ public class Plan {
             lvls.Add(ld);
         }
         root["levels"] = lvls;
-        root["items"] = SerializeItems(items);
+        root["items"] = SerializeItems(Floor().items);
 
         var cl = new List<object>();
         foreach (ChecklistEntry c in checklist) {
@@ -842,6 +842,8 @@ public class Plan {
         if (p.levels.Count == 0) {
             p.levels.Add(new Level { id = p.id + "_lvl0", name = "Térreo", heightM = p.heightM });
         }
+        if(p.levels.All(level=>level.items.Count==0) && p.items.Count>0)
+            p.Floor().items=ParseItems(JsonUtil.List(raw,"items"));
         p.Floor();
         return p;
     }

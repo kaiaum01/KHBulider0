@@ -117,6 +117,11 @@ public partial class Studio {
         string before = plan.Json();
         Level f = plan.Floor();
 
+        if (pendingItem != null) { PlaceFurniture(p); return; }
+        if (mode == "Selecionar" || mode == "Remover") {
+            var hitItem = f.items.LastOrDefault(it => ContainsItem(it, raw));
+            if (hitItem != null) { Safe(delegate { EditItem(hitItem, mode == "Remover"); }); return; }
+        }
         if (mode == "Selecionar" || mode == "Altura") {
             bool hit = TrySelectAt(raw, f);
             if (mode == "Altura" && selectedWallId != null) {
@@ -485,6 +490,7 @@ public partial class Studio {
             dc.DrawGeometry(WithAlpha(flStyle.baseHex, export ? (byte)55 : (byte)42), null, shape);
         }
 
+        foreach (var item in f.items) DrawItem(dc, item, export);
         // Walls & Openings
         Brush wallInk = export ? ColorOf("#141815") : ColorOf("#D8DDD6");
         Brush wallSel = ColorOf("#E0B06A");

@@ -12,7 +12,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
 [assembly: AssemblyProduct("KH Engenharia")]
 
 public partial class Studio : FrameworkElement {
@@ -212,7 +212,8 @@ public partial class Studio : FrameworkElement {
         Bind("Ifc", ShowIfcDialog);
         Bind("Budget", ShowTakeoffDialog);
         Bind("Settings", ShowSettingsDialog);
-        Bind("Android", OpenAndroid);
+        Bind("Management", Management);
+        Bind("Furniture", Furniture);
         Bind("AddLevel", delegate {
             if (!closed) { Hint("Feche o contorno antes de adicionar pavimentos."); return; }
             string defaultName = plan.levels.Count + "º Andar";
@@ -242,7 +243,7 @@ public partial class Studio : FrameworkElement {
 
         win.PreviewKeyDown += delegate(object s, KeyEventArgs e) {
             if (title.IsKeyboardFocusWithin || clientBox.IsKeyboardFocusWithin || notesBox.IsKeyboardFocusWithin) return;
-            if (e.Key == Key.Escape) { anchor = null; ClearSelection(); UpdateInspector(); InvalidateVisual(); }
+            if (e.Key == Key.Escape) { pendingItem = null; anchor = null; ClearSelection(); UpdateInspector(); InvalidateVisual(); }
             if (e.Key == Key.Enter && !closed) Safe(Finish);
             if (e.Key == Key.Delete && closed) Safe(DeleteSelected);
             if (Keyboard.Modifiers == ModifierKeys.Control) {
@@ -321,6 +322,7 @@ public partial class Studio : FrameworkElement {
     }
 
     void Tool(string t) {
+        pendingItem = null;
         mode = t;
         anchor = null;
         foreach (var kv in tools) {
@@ -362,6 +364,7 @@ public partial class Studio : FrameworkElement {
                 BorderBrush = active ? sageFg : railBorder
             };
             b.Click += delegate {
+                pendingItem = null;
                 plan.activeLevelId = current.id;
                 ClearSelection();
                 Refresh();
@@ -389,7 +392,7 @@ public partial class Studio : FrameworkElement {
         if (!closed) {
             Get<TextBlock>("BudgetQuickTotal").Text = "R$ —";
             Get<TextBlock>("BudgetQuickMeta").Text = "Feche o contorno para calcular quantitativos.";
-            Get<TextBlock>("AndroidItemsNote").Visibility = Visibility.Collapsed;
+            Get<TextBlock>("ItemsNote").Visibility = Visibility.Collapsed;
             return;
         }
         TakeoffResult t = Takeoff.Calculate(plan, settings.defaultBdiPercent);
@@ -398,9 +401,9 @@ public partial class Studio : FrameworkElement {
             "Piso c/ perda: " + t.floorAreaWithWasteSqM.ToString("N1", Styles.PtBr) + " m² · " +
             "Tinta: " + t.paintLitersNeeded.ToString("N1", Styles.PtBr) + " L (" + t.paintCans36L + " gal.) · " +
             "BDI " + t.bdiPercent.ToString("0.##", Styles.PtBr) + "%";
-        TextBlock note = Get<TextBlock>("AndroidItemsNote");
+        TextBlock note = Get<TextBlock>("ItemsNote");
         if (t.itemCount > 0) {
-            note.Text = t.itemCount + " móvel(eis) Android preservado(s) no JSON e IFC4.";
+            note.Text = "Mobiliário • " + t.itemCount + " itens  |  " + t.furnitureCost.ToString("C", Styles.PtBr);
             note.Visibility = Visibility.Visible;
         } else {
             note.Visibility = Visibility.Collapsed;
@@ -601,6 +604,7 @@ public partial class Studio : FrameworkElement {
     }
 
     void Restore(string data) {
+        pendingItem = null;
         plan = Plan.Read(data);
         closed = plan.Floor().walls.Count > 0;
         SyncControlsFromPlan();
@@ -632,7 +636,7 @@ public partial class Studio : FrameworkElement {
         }
         original = dialog.FileName;
         Reset(data, true);
-        Hint("Projeto aberto (" + data.levels.Count + " pavimento(s)). Dados exclusivos do Android preservados ao salvar.");
+        Hint("Projeto aberto (" + data.levels.Count + " pavimento(s)). Campos adicionais preservados ao salvar.");
     }
 
     Plan PickProjectFromState(List<Dictionary<string, object>> projects) {

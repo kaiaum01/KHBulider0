@@ -1,10 +1,10 @@
-KH ENGENHARIA 2.5.0   |   WINDOWS (DESKTOP BIM STUDIO)
+KH ENGENHARIA 2.6.0   |   WINDOWS (DESKTOP BIM STUDIO)
 
-Extraia todos os arquivos do ZIP na mesma pasta. Abra KH-Engenharia-PC-v2.5.0.exe.
+Abra KH-Engenharia-PC-v2.6.0.exe.
 O editor utiliza o .NET Framework 4.8 do Windows. Não exige conta ou emulador.
 O executável não possui assinatura de editor do Windows.
 
-NOVIDADES — PARIDADE COM O APP ANDROID
+ESTÚDIO BIM
 
 - Visual escuro oficial KH Engenharia (Obsidian, Prata e Sálvia) com logo metálica KH.
 - Layout de estúdio em 3 painéis (ferramentas à esquerda, vista 2D/3D no centro e
@@ -35,10 +35,21 @@ COMPATIBILIDADE COM O ANDROID
   qual projeto editar.
 - A exportação PNG gera uma prancha limpa em papel claro com carimbo KH Engenharia.
 
-APP COMPLETO NO PC (ANDROID)
+GESTÃO E MOBILIÁRIO
 
-1. Instale o Android Studio em https://developer.android.com/studio
-   No SDK Manager, confira Android Emulator e Android SDK Platform-Tools.
-2. No Device Manager crie um tablet virtual com imagem Google Play (API 26+).
-3. Mantenha KH-Engenharia.apk ao lado do executável, exatamente com esse nome.
-4. Clique em "App completo" no editor, escolha o dispositivo e confirme.
+Em Gestão, cadastre clientes, obras, visitas, tarefas, propostas, contratos,
+relatórios e lançamentos financeiros. O saldo considera somente valores pagos.
+O botão Usar na planta vincula o nome do cliente ao projeto atual.
+As propostas novas incluem uma cópia do orçamento atual, com o BDI padrão.
+Revise os dados em Config. e edite os textos antes de emitir documentos.
+Use Documento Word ou Imprimir / PDF e escolha Microsoft Print to PDF.
+
+Os cadastros ficam em %APPDATA%\KHEngenharia\gestao.json, no perfil do Windows.
+Use Backup da gestão e Restaurar para transferir esses cadastros.
+A planta e o checklist são salvos separadamente em Salvar (JSON).
+O programa funciona localmente, sem sincronização com a nuvem.
+
+Feche o contorno, abra Móveis, escolha um modelo e clique na planta.
+Selecione o móvel em 2D para mover, duplicar, girar, redimensionar ou
+definir o preço de todas as unidades do modelo. Esc cancela a colocação.
+As malhas 3D usam acabamento neutro. Créditos e licença no catálogo.

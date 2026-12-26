@@ -149,6 +149,7 @@ public partial class Studio {
 
             if (f.items != null) {
                 foreach (PlacedItem it in f.items) {
+                    if (AddModel(models, it, elev)) continue;
                     double s = Math.Max(0.25, it.scale);
                     Box3D(furnMesh, it.x, it.z, elev + Math.Max(0.0, it.yOffset), elev + Math.Max(0.0, it.yOffset) + 0.65 * s, 0.6 * s, 0.6 * s);
                 }

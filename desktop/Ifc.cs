@@ -92,7 +92,7 @@ public static class IfcEngine {
         int person = sb.Add("IFCPERSON('KH','" + Esc(author) + "',$,$,$,$,$,$)");
         int org = sb.Add("IFCORGANIZATION('KH-ENG','" + Esc(orgName) + "','Engenharia Civil e BIM',$,$)");
         int personAndOrg = sb.Add("IFCPERSONANDORGANIZATION(#" + person + ",#" + org + ",$)");
-        int app = sb.Add("IFCAPPLICATION(#" + org + ",'2.5.0','KH Engenharia BIM Desktop','KHBuilder-IFC4')");
+        int app = sb.Add("IFCAPPLICATION(#" + org + ",'2.6.0','KH Engenharia BIM Desktop','KHBuilder-IFC4')");
         int ownerHistory = sb.Add("IFCOWNERHISTORY(#" + personAndOrg + ",#" + app + ",$,.ADDED.," + epoch + ",#" + personAndOrg + ",#" + app + "," + epoch + ")");
 
         int origin = sb.Add("IFCCARTESIANPOINT((0.,0.,0.))");
@@ -305,9 +305,10 @@ public static class IfcEngine {
             if (lvl.items != null) {
                 for (int fi = 0; fi < lvl.items.Count; fi++) {
                     PlacedItem it = lvl.items[fi];
-                    double s = Math.Max(0.2, it.scale);
-                    int fp = addPlace(stPlace, it.x, -it.z, Math.Max(0.0, it.yOffset), it.rotationDeg * Math.PI / 180.0);
-                    int fs = addBox(0.6 * s, 0.6 * s, 0.7 * s);
+                    double s = Math.Max(0.1, it.scale)/100;
+                    var spec = Studio.Spec(it);
+                    int fp = addPlace(stPlace, it.x, -it.z, Math.Max(0.0, it.yOffset), -it.rotationDeg * Math.PI / 180.0);
+                    int fs = addBox(spec.widthCm * s, spec.depthCm * s, spec.heightCm * s);
                     int fid = sb.Add("IFCFURNISHINGELEMENT('" + GenerateIfcGuid("furn_" + plan.id + "_" + it.instanceId) + "',#" + ownerHistory + ",'" + Esc(it.modelId) + "','Mobiliario',$,#" + fp + ",#" + fs + ",'F-" + (li + 1) + "-" + (fi + 1) + "')");
                     contained.Add(fid);
                     furnIds.Add(fid);
@@ -337,7 +338,7 @@ public static class IfcEngine {
         header.AppendLine("ISO-10303-21;");
         header.AppendLine("HEADER;");
         header.AppendLine("FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');");
-        header.AppendLine("FILE_NAME('" + Esc(fileName) + "','" + nowIso + "',('" + Esc(author) + "'),('" + Esc(orgName) + "'),'KH Engenharia IFC Engine','KH Engenharia PC v2.5.0','');");
+        header.AppendLine("FILE_NAME('" + Esc(fileName) + "','" + nowIso + "',('" + Esc(author) + "'),('" + Esc(orgName) + "'),'KH Engenharia IFC Engine','KH Engenharia PC v2.6.0','');");
         header.AppendLine("FILE_SCHEMA(('" + schema + "'));");
         header.AppendLine("ENDSEC;");
         header.AppendLine("DATA;");

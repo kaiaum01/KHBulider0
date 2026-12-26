@@ -11,6 +11,7 @@ public class OpeningCountLine {
 }
 
 public class TakeoffResult {
+    public double furnitureCost;
     public int levelCount, doorCount, windowCount, paintCans36L, itemCount;
     public double floorAreaSqM, floorAreaWithWasteSqM, wallLinearM, baseboardLinearM;
     public double grossWallAreaSqM, openingsAreaSqM, netWallAreaSqM, paintLitersNeeded;
@@ -85,7 +86,9 @@ public static class Takeoff {
         double floorCost = floorWaste * b.floorPricePerSqM;
         double paintCost = netWall * b.wallPaintPricePerSqM;
         double openingsCost = opLines.Sum(l => l.Subtotal());
-        double baseTotal = floorCost + paintCost + openingsCost;
+        double furniture = plan.levels.SelectMany(l => l.items).Sum(i =>
+            i.modelId != null && b.customItemPrices.ContainsKey(i.modelId) ? b.customItemPrices[i.modelId] : 0);
+        double baseTotal = floorCost + paintCost + openingsCost + furniture;
         double bdiValue = baseTotal * (safeBdi / 100.0);
 
         return new TakeoffResult {
@@ -107,6 +110,7 @@ public static class Takeoff {
             wallPaintCost = paintCost,
             openingsCost = openingsCost,
             baseTotal = baseTotal,
+            furnitureCost = furniture,
             bdiPercent = safeBdi,
             bdiValue = bdiValue,
             grandTotal = baseTotal + bdiValue
@@ -139,6 +143,7 @@ public static class Takeoff {
         sb.AppendLine("  Portas: " + t.doorCount + "  |  Janelas: " + t.windowCount);
         sb.AppendLine();
         sb.AppendLine("ORÇAMENTO ESTIMADO (R$)");
+        sb.AppendLine("  Mobiliário: R$ " + t.furnitureCost.ToString("N2", Styles.PtBr));
         sb.AppendLine("  Revestimento de piso: R$ " + t.floorCost.ToString("N2", Styles.PtBr));
         sb.AppendLine("  Pintura de paredes:   R$ " + t.wallPaintCost.ToString("N2", Styles.PtBr));
         foreach (OpeningCountLine l in t.openingLines) {
@@ -167,6 +172,7 @@ public static class Takeoff {
             sb.AppendLine("Esquadrias;" + l.labelPt + ";" + l.quantity + ";un;" +
                 l.unitPrice.ToString("0.00", Styles.PtBr) + ";" + l.Subtotal().ToString("0.00", Styles.PtBr));
         }
+        sb.AppendLine("Mobiliário;Itens;" + t.itemCount + ";un;;" + t.furnitureCost.ToString("0.00", Styles.PtBr));
         sb.AppendLine("Resumo;Subtotal direto;1;vb;;" + t.baseTotal.ToString("0.00", Styles.PtBr));
         sb.AppendLine("Resumo;BDI (" + t.bdiPercent.ToString("0.##", Styles.PtBr) + "%);1;vb;;" + t.bdiValue.ToString("0.00", Styles.PtBr));
         sb.AppendLine("Resumo;TOTAL ESTIMADO;1;vb;;" + t.grandTotal.ToString("0.00", Styles.PtBr));

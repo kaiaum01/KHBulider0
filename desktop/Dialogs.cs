@@ -11,7 +11,7 @@ using Microsoft.Win32;
 public partial class Studio {
     Window DarkDialog(string titleText, double width, double height) {
         return new Window {
-            Owner = win,
+            Owner = win.IsLoaded ? win : null,
             Title = "KH Engenharia • " + titleText,
             Width = width,
             Height = height,

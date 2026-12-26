@@ -8,6 +8,67 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 public partial class Studio {
+    string testOfficeDir;
+    void PresentWorkspace(Window window, string name) {
+        if(testOfficeDir==null) { window.ShowDialog(); return; }
+        var content=(FrameworkElement)window.Content;
+        int w=(int)window.Width, h=(int)window.Height;
+        content.Measure(new Size(w,h));
+        content.Arrange(new Rect(0,0,w,h));
+        content.UpdateLayout();
+        var output=Environment.GetEnvironmentVariable("KH_PREVIEW_DIR");
+        if(String.IsNullOrEmpty(output)) return;
+        var bitmap=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+        var drawing=new DrawingVisual();
+        using(var dc=drawing.RenderOpen()) {
+            dc.DrawRectangle(window.Background,null,new Rect(0,0,w,h));
+            dc.DrawRectangle(new VisualBrush(content),null,new Rect(0,0,w,h));
+        }
+        bitmap.Render(drawing);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using(var file=File.Create(Path.Combine(output,name+".png"))) encoder.Save(file);
+    }
+
+    void CheckDesktop() {
+        testOfficeDir=Path.Combine(Path.GetTempPath(),"KH-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(testOfficeDir);
+        try {
+            var rows=new System.Collections.Generic.List<OfficeEntry>{
+                new OfficeEntry{kind="Clientes",title="Cliente de teste",status="Ativo"},
+                new OfficeEntry{kind="Receitas",title="Entrada",status="Pago",value=500.25m},
+                new OfficeEntry{kind="Despesas",title="Materiais",status="Pago",value=80m},
+                new OfficeEntry{kind="Despesas",title="Previsão",status="Pendente",value=350m}
+            };
+            string path=Path.Combine(testOfficeDir,"gestao.json");
+            OfficeEntry.Write(path,rows); OfficeEntry.Write(path,rows);
+            Assert(OfficeEntry.Balance(OfficeEntry.Read(path))==420.25m && File.Exists(path+".bak"),"Erro no saldo ou backup.");
+            string word=Path.Combine(testOfficeDir,"teste.docx");
+            WriteDocx(word,DocumentText(rows[0])+" < & >");
+            using(var file=File.OpenRead(word))
+            using(var zip=new System.IO.Compression.ZipArchive(file)) {
+                var xml=new System.Xml.XmlDocument();
+                using(var stream=zip.GetEntry("word/document.xml").Open()) xml.Load(stream);
+                Assert(xml.InnerText.Contains("Cliente de teste"),"DOCX incompleto.");
+            }
+            Assert(catalog.Count>=123,"Catálogo incompleto.");
+            using(var zip=CatalogPack()) foreach(var spec in catalog.Values) {
+                var mesh=ReadObj(zip.GetEntry(spec.modelPath).Open());
+                Assert(mesh.TriangleIndices.Count>0 && mesh.TriangleIndices.All(i=>i>=0 && i<mesh.Positions.Count) && zip.GetEntry(spec.iconPath)!=null,"Modelo inválido "+spec.id);
+            }
+            var model=catalog.Values.First();
+            double total=Takeoff.Calculate(plan,15).grandTotal;
+            PrepareItem(new PlacedItem{instanceId="sample",modelId=model.id, rotationDeg=30});
+            PlaceFurniture(new Point(-1.9,-1.85));
+            plan.budget.customItemPrices[model.id]=200;
+            Assert(Math.Abs(Takeoff.Calculate(Plan.Import(plan.Backup()),15).grandTotal-total-230)<0.01,"Valor do mobiliário incorreto.");
+            BuildScene(); Refresh();
+            Furniture(); Management(); Calculator(); OfficeForm("Propostas",null,rows);
+        } finally {
+            foreach(var path in Directory.GetFiles(testOfficeDir)) File.Delete(path);
+            Directory.Delete(testOfficeDir); testOfficeDir=null;
+        }
+    }
     static void Assert(bool ok, string msg) {
         if (!ok) throw new Exception("Falha na verificação: " + msg);
     }
@@ -120,6 +181,7 @@ public partial class Studio {
         Plan importedFromState = Plan.Import(stateJson);
         Assert(importedFromState.Floor().walls.Count >= 4, "Import de SavedAppState falhou.");
 
+        CheckDesktop();
         string output = Environment.GetEnvironmentVariable("KH_PREVIEW_DIR");
         if (!string.IsNullOrEmpty(output)) {
             var bitmap = new RenderTargetBitmap(1360, 840, 96, 96, PixelFormats.Pbgra32);
