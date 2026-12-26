@@ -1,0 +1,69 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ Title="KH Engenharia • Estúdio de plantas" Width="1240" Height="800" MinWidth="940" MinHeight="590" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI" Background="#F5F7F8" Foreground="#19313D" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="13,9"/>
+   <Setter Property="Foreground" Value="#1B3443"/><Setter Property="Background" Value="#EDF3F5"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Name="Shell" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border><ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Opacity" Value=".74"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value=".42"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#112D39" Padding="20,12">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Name="Android" Content="App completo" Background="#F7CA86"/><Button Name="New" Content="Nova planta"/><Button Name="Open" Content="Abrir"/><Button Name="Save" Content="Salvar JSON"/>
+     <Button Name="Export" Content="Exportar PNG" Background="#93E3CA"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="KH" FontSize="26" FontWeight="Bold" Foreground="#93E3CA"/>
+     <TextBlock Text="ENGENHARIA" FontSize="15" FontWeight="Bold" Margin="8,0,20,0" Foreground="White"/>
+     <TextBlock Text="Estúdio de plantas" Foreground="#B8CCD3" FontSize="14"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="#183745" Padding="16,9">
+   <DockPanel><TextBlock Name="ScaleInfo" DockPanel.Dock="Right" Foreground="#9FDACA"/>
+   <TextBlock Name="Hint" Foreground="White" TextTrimming="CharacterEllipsis"/></DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Left" Background="White" Width="212" Padding="15,18" BorderThickness="0,0,1,0" BorderBrush="#DAE5E7">
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+    <TextBlock Text="PROJETO" Foreground="#52717E" FontWeight="Bold" FontSize="11" Margin="4,0,0,8"/>
+    <TextBox Name="TitleBox" Padding="7" Text="Minha casa" MaxLength="60" FontSize="15" BorderBrush="#C6D5DA"/>
+    <TextBlock Name="Area" FontSize="28" FontWeight="SemiBold" Margin="3,15,0,0" Foreground="#086C62"/>
+    <TextBlock Name="Stats" Margin="4,4,0,16" TextWrapping="Wrap"/>
+    <Separator/>
+    <TextBlock Text="DESENHO" Margin="4,12,0,8" Foreground="#52717E" FontWeight="Bold" FontSize="11"/>
+    <StackPanel Name="Tools"/>
+    <CheckBox Name="Snap" IsChecked="True" Margin="4,14,0,8" Content="Grade de 25 cm"/>
+    <CheckBox Name="Dims" IsChecked="True" Margin="4,5,0,8" Content="Exibir cotas"/>
+    <TextBlock Text="Altura das paredes (m)" Margin="4,10,0,5"/>
+    <ComboBox Name="HeightBox" Padding="5"/>
+    <TextBlock Text="Roda para ampliar • botão direito para mover a planta." Margin="4,20,3,0" TextWrapping="Wrap" Foreground="#587581"/>
+   </StackPanel></ScrollViewer>
+  </Border>
+  <Border DockPanel.Dock="Top" Background="White" Padding="10,8">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Name="Fit" Content="Enquadrar"/><Button Name="View2" Content="Planta 2D"/><Button Name="View3" Content="Ver 3D"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal">
+     <Button Name="Undo" Content="↶  Desfazer"/><Button Name="Redo" Content="↷  Refazer"/>
+     <Button Name="Finish" Content="Fechar contorno" Foreground="White" Background="#087569"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Name="Stage" Background="#F6F9FA" ClipToBounds="True">
+   <Viewport3D Name="Scene" Visibility="Collapsed"/>
+   <TextBlock Name="Tip" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#526D78" FontSize="17" FontWeight="SemiBold" Text="Clique na grade para marcar o primeiro canto"/>
+  </Grid>
+ </DockPanel>
+</Window>

@@ -23,7 +23,24 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    name: Compilar e testar editor Windows
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar e verificar o editor
+        shell: pwsh
+        run: ./desktop/Build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-windows
+          path: desktop/bin/*.exe
+          if-no-files-found: error
+
   build-and-release:
+    needs: windows
     name: Compilar APK e publicar Release
     runs-on: ubuntu-latest
 
@@ -165,6 +182,24 @@ jobs:
           path: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           if-no-files-found: error
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: editor-windows
+          path: package-pc
+
+      - name: Empacotar o editor e o aplicativo completo para Windows
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cp "KH-Engenharia-${RELEASE_TAG}.apk" package-pc/KH-Engenharia.apk
+          cp desktop/LEIA-ME.txt package-pc/
+          zip -j "KH-Engenharia-PC-${RELEASE_TAG}.zip" package-pc/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KH-Engenharia-PC-${{ steps.version.outputs.tag }}
+          path: KH-Engenharia-PC-${{ steps.version.outputs.tag }}.zip
+          if-no-files-found: error
+
       - name: Publicar Release no GitHub
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
         uses: softprops/action-gh-release@v2
@@ -173,9 +208,16 @@ jobs:
           name: KH Engenharia ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
+          fail_on_unmatched_files: true
+          files: |
+            KH-Engenharia-${{ steps.version.outputs.tag }}.apk
+            KH-Engenharia-PC-${{ steps.version.outputs.tag }}.zip
           body: |
             ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
+
+            ### Windows
+            - Extraia o ZIP e abra o executável para desenhar plantas de um andar em 2D e 3D, inserir portas, janelas e cotas e salvar PNG ou JSON.
+            - Para usar todos os módulos, configure um dispositivo virtual com Google Play no Android Studio e clique em **App completo**. O ZIP inclui o APK assinado. O emulador é instalado separadamente.
 
             ### Desenhar casa
             - No Estúdio, toque em Desenhar casa e marque os cantos da planta em sequência.

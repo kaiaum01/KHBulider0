@@ -1,0 +1,46 @@
+KH ENGENHARIA 2.5.0   |   WINDOWS
+
+Extraia todos os arquivos do ZIP na mesma pasta. Abra KH-Engenharia-PC-v2.5.0.exe.
+O editor utiliza o .NET Framework 4.8 do Windows. Não exige conta ou emulador.
+O executável não possui assinatura de editor do Windows.
+
+DESENHAR UMA CASA
+
+1. Clique na grade para marcar os cantos em sequência. Volte ao primeiro ponto
+   ou pressione Enter para fechar. Arraste os cantos com a ferramenta Mover canto.
+2. Use a roda do mouse para ampliar e arraste com o botão direito para mover a vista.
+3. Para divisórias e cotas, clique nos dois extremos. Esc cancela o início.
+   Para inserir uma porta ou janela, clique na parede. Remover apaga um vão,
+   uma divisória ou uma cota manual. Ctrl+Z desfaz e Ctrl+Y refaz.
+4. Em Ver 3D, arraste para girar e use a roda para ajustar a distância.
+5. Salve com Ctrl+S antes de fechar. O editor não sincroniza automaticamente.
+
+TROCAR PLANTAS
+
+O JSON do editor contém a geometria de um pavimento, as cotas e as aberturas.
+Use o gerenciador de projetos do app Android para importar o arquivo JSON.
+Para abrir no PC, exporte o backup de um projeto de um andar no Android.
+O editor lê a geometria e salva uma cópia. Preserve o original para não perder
+itens como móveis, documentos, orçamento e outros dados exclusivos do app.
+No emulador, arraste o JSON para a janela do Android e procure em Downloads.
+
+APP COMPLETO NO PC
+
+1. Instale o Android Studio pelo site oficial https://developer.android.com/studio
+   No SDK Manager, confira Android Emulator e Android SDK Platform-Tools.
+2. No Device Manager crie um dispositivo virtual, de preferência um tablet com
+   imagem Google Play, Android 8 (API 26) ou mais recente. Conclua a configuração
+   e a entrada no Google no próprio Android. Use uma imagem com Google Play
+   para o login do aplicativo. A virtualização do computador deve estar disponível.
+3. Se o SDK não estiver no local padrão, configure ANDROID_HOME apontando para
+   a pasta do SDK antes de abrir o editor. Mantenha KH-Engenharia.apk ao lado
+   do executável, exatamente com esse nome.
+4. Clique em App completo no editor, escolha o dispositivo e confirme. Aguarde
+   a inicialização. O editor instala ou atualiza o APK somente nesse emulador.
+   Você também pode arrastar o APK para uma janela aberta do Android Emulator.
+5. O APK é o mesmo da versão Android. Os serviços online dependem de conexão,
+   das permissões da conta e do Google Play. Não desinstale o app nem apague
+   o dispositivo virtual sem fazer backup dos projetos locais.
+
+Guia oficial de dispositivos virtuais
+https://developer.android.com/studio/run/managing-avds
