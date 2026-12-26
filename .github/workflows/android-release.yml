@@ -143,7 +143,10 @@ jobs:
         env:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
-        run: ./gradlew testReleaseUnitTest assembleRelease -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" --stacktrace
+        run: |
+          ./gradlew :app:test :app:assembleRelease -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" --stacktrace
+          find app/build/test-results -name 'TEST-*.xml' -print -exec grep -h '<testsuite ' {} \;
+          test -n "$(find app/build/test-results -name 'TEST-*.xml' -print -quit)"
 
       - name: Renomear APK gerado
         env:
