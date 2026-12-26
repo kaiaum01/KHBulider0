@@ -37,7 +37,9 @@ enum class LicenseFilter(val label: String) {
 
 enum class PlanTool(val labelPt: String) {
     SELECT("Mover"),
+    ROOM_BOX("Retângulo"),
     WALL("Parede"),
+    PUSH_PULL("Altura"),
     DOOR("Porta"),
     WINDOW("Janela"),
     DIMENSION("Cota"),
@@ -272,6 +274,44 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         persistCurrentState()
     }
 
+    fun createProjectFromTemplate(
+        name: String,
+        template: com.example.data.model.PropertyTemplate,
+        floorStyle: FloorStyle = FloorStyle.OAK,
+        wallStyle: WallStyle = WallStyle.ALABASTER,
+    ) {
+        val cleanName = name.trim().ifEmpty { template.titlePt }
+        val projId = "proj_${UUID.randomUUID().toString().take(8)}"
+        val lvl = com.example.data.model.buildTemplateLevel(
+            prefix = projId,
+            template = template,
+            levelName = "Térreo",
+        )
+        val newProj = RoomProject(
+            id = projId,
+            name = cleanName,
+            widthM = template.widthM,
+            depthM = template.depthM,
+            heightM = template.heightM,
+            floorStyle = floorStyle,
+            wallStyle = wallStyle,
+            items = emptyList(),
+            levels = listOf(lvl),
+            activeLevelId = lvl.id,
+            updatedAtMillis = System.currentTimeMillis(),
+        )
+        clearHistory()
+        _state.value = _state.value.copy(
+            projects = listOf(newProj) + _state.value.projects,
+            activeProjectId = newProj.id,
+            selectedPlacedInstanceId = null,
+            selectedWallId = null,
+            selectedOpeningId = null,
+            toastMessage = "Modelo \"${template.titlePt}\" criado (${String.format(java.util.Locale.US, "%.0f", template.widthM * template.depthM)} m²)",
+        )
+        persistCurrentState()
+    }
+
     fun duplicateProject(projectId: String) {
         val src = _state.value.projects.firstOrNull { it.id == projectId } ?: return
         val newId = "proj_${UUID.randomUUID().toString().take(8)}"
@@ -331,9 +371,9 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         compassAngleDeg: Float? = null,
     ) {
         updateActiveProject { proj ->
-            val newW = (widthM ?: proj.widthM).coerceIn(2.5f, 10f)
-            val newD = (depthM ?: proj.depthM).coerceIn(2.5f, 10f)
-            val newH = (heightM ?: proj.heightM).coerceIn(2.2f, 4.0f)
+            val newW = (widthM ?: proj.widthM).coerceIn(2.5f, 18f)
+            val newD = (depthM ?: proj.depthM).coerceIn(2.5f, 18f)
+            val newH = (heightM ?: proj.heightM).coerceIn(2.2f, 4.5f)
             val resizedLevels = if (widthM != null || depthM != null) {
                 proj.resolvedLevels().map { lvl ->
                     val hasOnlyPerimeter = lvl.walls.size == 4 && lvl.walls.all { it.id.contains("_w_") }
@@ -441,6 +481,49 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         _state.value = _state.value.copy(
             selectedWallId = seg.id,
             toastMessage = "Parede de ${String.format(java.util.Locale.US, "%.2f", seg.length)} m criada",
+        )
+    }
+
+    fun addWallByLengthAngle(lengthM: Float, angleDeg: Float, startX: Float = 0f, startZ: Float = 0f) {
+        val len = lengthM.coerceIn(0.3f, 16f)
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val endX = startX + (len * kotlin.math.cos(rad)).toFloat()
+        val endZ = startZ + (len * kotlin.math.sin(rad)).toFloat()
+        val seg = WallSegment(
+            id = "w_${UUID.randomUUID().toString().take(8)}",
+            x1 = startX, z1 = startZ, x2 = endX, z2 = endZ,
+            thickness = 0.14f,
+            height = _state.value.activeProject?.heightM ?: 2.7f,
+        )
+        updateActiveLevel { lvl -> lvl.copy(walls = lvl.walls + seg) }
+        _state.value = _state.value.copy(
+            selectedWallId = seg.id,
+            toastMessage = "Parede exata: ${String.format(java.util.Locale.US, "%.2f m · %.0f°", len, angleDeg)}",
+        )
+    }
+
+    fun addRoomBox(x1: Float, z1: Float, x2: Float, z2: Float) {
+        val snap = _state.value.snapToGrid
+        fun s(v: Float) = if (snap) Math.round(v * 4f) / 4f else v
+        val minX = kotlin.math.min(s(x1), s(x2))
+        val maxX = kotlin.math.max(s(x1), s(x2))
+        val minZ = kotlin.math.min(s(z1), s(z2))
+        val maxZ = kotlin.math.max(s(z1), s(z2))
+        val w = maxX - minX
+        val d = maxZ - minZ
+        if (w < 0.8f || d < 0.8f) return
+        val h = _state.value.activeProject?.heightM ?: 2.7f
+        val prefix = "box_${UUID.randomUUID().toString().take(6)}"
+        val walls = listOf(
+            WallSegment("${prefix}_n", minX, minZ, maxX, minZ, thickness = 0.14f, height = h),
+            WallSegment("${prefix}_e", maxX, minZ, maxX, maxZ, thickness = 0.14f, height = h),
+            WallSegment("${prefix}_s", maxX, maxZ, minX, maxZ, thickness = 0.14f, height = h),
+            WallSegment("${prefix}_w", minX, maxZ, minX, minZ, thickness = 0.14f, height = h),
+        )
+        updateActiveLevel { lvl -> lvl.copy(walls = lvl.walls + walls) }
+        _state.value = _state.value.copy(
+            selectedWallId = walls.first().id,
+            toastMessage = String.format(java.util.Locale.US, "Cômodo %.2f×%.2f m (%.2f m²) criado", w, d, w * d),
         )
     }
 

@@ -1,6 +1,6 @@
 {
-  "name": "KH Admin",
-  "description": "Super-app administrativo KH Admin (KH Engenharia · CREA-PR PR-232385/D): clientes, projetos, obras, contratos, propostas, financeiro, agenda, relatórios de visita, BIM/IFC4 e estúdio 3D KHBuilder.",
+  "name": "KH Engenharia",
+  "description": "Super-app de trabalho KH Engenharia (CREA-PR PR-232385/D): clientes, projetos, obras, contratos, propostas, financeiro, agenda, BIM/IFC4, interface adaptativa para tablet e estúdio 3D KHBuilder inspirado no SketchUp.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

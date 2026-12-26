@@ -202,7 +202,7 @@ fun AutoUpdateGate(
                         is UpdateUiState.SignatureConflict -> "Assinatura diferente"
                         is UpdateUiState.NeedsPermission -> "Permissão necessária"
                         is UpdateUiState.Downloading -> "Baixando ${activeInfo.tagName}"
-                        else -> "KH Admin ${activeInfo.tagName}"
+                        else -> "KH Engenharia ${activeInfo.tagName}"
                     },
                     style = MaterialTheme.typography.titleLarge,
                     color = KhTextPrimary,

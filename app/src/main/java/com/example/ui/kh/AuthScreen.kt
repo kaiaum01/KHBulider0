@@ -147,7 +147,7 @@ fun AuthScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_kh_admin_logo),
-                    contentDescription = "Logotipo KH Admin",
+                    contentDescription = "Logotipo KH Engenharia",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(88.dp)
@@ -155,9 +155,9 @@ fun AuthScreen(
                 )
 
                 KhMetallicWordmark(
-                    text = "KH ADMIN",
+                    text = "KH ENGENHARIA",
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        letterSpacing = 2.4.sp,
+                        letterSpacing = 2.2.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                 )

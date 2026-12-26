@@ -1,4 +1,4 @@
-name: Build e Release Android (KH Admin)
+name: Build e Release Android (KH Engenharia)
 
 on:
   push:
@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.1.1)'
+        description: 'Tag da release (ex: v2.2.0)'
         required: false
-        default: 'v2.1.1'
+        default: 'v2.2.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +126,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.1.1"
+            TAG="v2.2.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.1.1}"
+          SAFE_TAG="${SAFE_TAG:-v2.2.0}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -150,13 +150,13 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           echo "APK encontrado: $APK_SRC"
-          cp "$APK_SRC" "KH-Admin-${RELEASE_TAG}.apk"
+          cp "$APK_SRC" "KH-Engenharia-${RELEASE_TAG}.apk"
 
       - name: Enviar APK como artefato da execução
         uses: actions/upload-artifact@v4
         with:
-          name: KH-Admin-${{ steps.version.outputs.tag }}
-          path: KH-Admin-${{ steps.version.outputs.tag }}.apk
+          name: KH-Engenharia-${{ steps.version.outputs.tag }}
+          path: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           if-no-files-found: error
 
       - name: Publicar Release no GitHub
@@ -164,22 +164,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: KH Admin ${{ steps.version.outputs.tag }}
+          name: KH Engenharia ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: KH-Admin-${{ steps.version.outputs.tag }}.apk
+          files: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           body: |
-            ## KH Admin ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
+            ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            Super-app administrativo **KH Admin** (`KH Engenharia · CREA-PR PR-232385/D · Umuarama, PR`), com nova identidade visual metálica e sincronização em tempo real com o portal web.
+            Super-app oficial **KH Engenharia** (`CREA-PR PR-232385/D · Umuarama, PR`), com logotipo metálico **KH**, interface adaptativa para celular e tablet, e estúdio de desenho arquitetônico inspirado no SketchUp.
 
             ### Novidades
-            - **Menu completo de Configurações do App** (preferências de auto-update, banner offline, BDI/validade padrão de propostas, esquema IFC, snap e iluminação do Estúdio 3D, dados profissionais do portal/PDF/DOCX/IFC, SHA-1 e gestão da conta)
-            - **Marca KH Admin** com o logotipo e ícone adaptativo metálico **KH**
-            - **Módulo BIM & IFC4 completo** (exportação ISO 16739-1 `.ifc` a partir do KHBuilder 3D e importação/inspeção de arquivos `IFC2X3`/`IFC4`/`IFC4X3`)
-            - **Auto-update integrado** via GitHub Releases (verifica na abertura do app, baixa com progresso e valida pacote/versão/assinatura antes de instalar)
-            - **Login Google reforçado** com fallback automático para aparelhos Xiaomi/HyperOS e botão para copiar o SHA-1 do APK em caso de erro
-            - **Clientes, Dossiês, Projetos, Obras, Contratos, Propostas, Financeiro, Visita Técnica, Agenda e Estúdio 3D KHBuilder**
+            - **Nome restaurado para KH Engenharia** mantendo o novo logotipo e ícone metálico **KH**
+            - **Interface adaptativa para Tablet** (rail lateral com marca, painel inicial em grade multi-colunas e Estúdio 3D em modo desktop com barra de ferramentas à esquerda e inspetor de propriedades à direita)
+            - **Desenho de novos imóveis inspirado no SketchUp** (ferramenta Retângulo para cômodos completos, inferência magnética nos eixos X vermelho / Z verde, snap em cantos, ferramenta Altura Push/Pull, entrada exata de medidas e modelos prontos: Studio, Casa 2Q, Residência 3S e Sala Comercial)
+            - **Configurações do App, BIM & IFC4, Auto-update e Login Google reforçado**
 
             > **Assinatura SHA-1:** `${{ steps.keystore.outputs.sha1 }}`
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).

@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -108,6 +109,13 @@ fun KhHomeScreen(
     val openReceivables = installments.filter { it.status != "paga" }.sumOf { it.amount }
     val pendingAgenda = agendaEvents.filter { !it.done }.take(4)
 
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(KhObsidianBg),
+    ) {
+        val isTablet = maxWidth >= 700.dp
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -156,14 +164,14 @@ fun KhHomeScreen(
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_kh_admin_logo),
-                                contentDescription = "Ícone KH Admin",
+                                contentDescription = "Ícone KH Engenharia",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(8.dp)),
                             )
                             Text(
-                                text = "KH ADMIN",
+                                text = "KH ENGENHARIA",
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     letterSpacing = 2.sp,
                                     fontWeight = FontWeight.Bold,
@@ -316,7 +324,7 @@ fun KhHomeScreen(
             }
         }
 
-        // KPI Grid
+        // KPI Grid (4 columns on tablet, 2×2 on phone)
         item {
             Column(
                 modifier = Modifier
@@ -325,175 +333,239 @@ fun KhHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 KhSectionHeader(eyebrow = "Resumo operacional", title = "Indicadores do dia")
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    KhMetricCard(
-                        label = "Pendências",
-                        value = "${pendingAccess + pendingServices}",
-                        subtitle = "$pendingAccess acesso · $pendingServices serv.",
-                        icon = Icons.Filled.PendingActions,
-                        accent = if (pendingAccess + pendingServices > 0) KhWarning else KhSage,
-                        onClick = onOpenClients,
-                        modifier = Modifier.weight(1f),
-                    )
-                    KhMetricCard(
-                        label = "Projetos ativos",
-                        value = "$activeProjects",
-                        subtitle = "$room3dCount ambientes 3D",
-                        icon = Icons.Filled.ViewInAr,
-                        accent = KhInfo,
-                        onClick = onOpenProjects,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    KhMetricCard(
-                        label = "Obras em campo",
-                        value = "${works.size}",
-                        subtitle = "Cronograma & diário",
-                        icon = Icons.Filled.Construction,
-                        accent = KhSage,
-                        onClick = onOpenWorks,
-                        modifier = Modifier.weight(1f),
-                    )
-                    KhMetricCard(
-                        label = "A receber",
-                        value = DocumentExportEngine.formatBrl(openReceivables),
-                        subtitle = "${installments.count { it.status != "paga" }} em aberto",
-                        icon = Icons.Filled.Payments,
-                        accent = if (openReceivables > 0.0) KhWarning else KhSage,
-                        onClick = onOpenTools,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-
-        // Recent Service Requests
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                KhSectionHeader(eyebrow = "Portal de Clientes", title = "Solicitações recentes")
-                val recent = serviceRequests.take(3)
-                if (recent.isEmpty()) {
-                    KhEmptyState(
-                        icon = Icons.Filled.FactCheck,
-                        title = "Tudo em dia",
-                        subtitle = "Novos pedidos enviados pelo site aparecerão aqui em tempo real.",
-                    )
+                if (isTablet) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        KhMetricCard("Pendências", "${pendingAccess + pendingServices}", "$pendingAccess acesso · $pendingServices serv.", Icons.Filled.PendingActions, if (pendingAccess + pendingServices > 0) KhWarning else KhSage, Modifier.weight(1f), onOpenClients)
+                        KhMetricCard("Projetos ativos", "$activeProjects", "$room3dCount ambientes 3D", Icons.Filled.ViewInAr, KhInfo, Modifier.weight(1f), onOpenProjects)
+                        KhMetricCard("Obras em campo", "${works.size}", "Cronograma & diário", Icons.Filled.Construction, KhSage, Modifier.weight(1f), onOpenWorks)
+                        KhMetricCard("A receber", DocumentExportEngine.formatBrl(openReceivables), "${installments.count { it.status != "paga" }} em aberto", Icons.Filled.Payments, if (openReceivables > 0.0) KhWarning else KhSage, Modifier.weight(1f), onOpenTools)
+                    }
                 } else {
-                    recent.forEach { req ->
-                        Surface(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        KhMetricCard(
+                            label = "Pendências",
+                            value = "${pendingAccess + pendingServices}",
+                            subtitle = "$pendingAccess acesso · $pendingServices serv.",
+                            icon = Icons.Filled.PendingActions,
+                            accent = if (pendingAccess + pendingServices > 0) KhWarning else KhSage,
                             onClick = onOpenClients,
-                            shape = RoundedCornerShape(14.dp),
-                            color = KhSurface,
-                            border = BorderStroke(1.dp, KhBorder),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = req.clientName.ifBlank { req.clientEmail },
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = KhTextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${KhLabels.serviceType(req.serviceType)} · ${req.city.ifBlank { "PR" }}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = KhTextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                KhStatusPill(KhLabels.requestStatus(req.status), statusToneFor(req.status))
-                            }
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
+                        KhMetricCard(
+                            label = "Projetos ativos",
+                            value = "$activeProjects",
+                            subtitle = "$room3dCount ambientes 3D",
+                            icon = Icons.Filled.ViewInAr,
+                            accent = KhInfo,
+                            onClick = onOpenProjects,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        KhMetricCard(
+                            label = "Obras em campo",
+                            value = "${works.size}",
+                            subtitle = "Cronograma & diário",
+                            icon = Icons.Filled.Construction,
+                            accent = KhSage,
+                            onClick = onOpenWorks,
+                            modifier = Modifier.weight(1f),
+                        )
+                        KhMetricCard(
+                            label = "A receber",
+                            value = DocumentExportEngine.formatBrl(openReceivables),
+                            subtitle = "${installments.count { it.status != "paga" }} em aberto",
+                            icon = Icons.Filled.Payments,
+                            accent = if (openReceivables > 0.0) KhWarning else KhSage,
+                            onClick = onOpenTools,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
         }
 
-        // Upcoming Agenda
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                KhSectionHeader(eyebrow = "Compromissos", title = "Próximas visitas & prazos")
-                if (pendingAgenda.isEmpty()) {
-                    KhEmptyState(
-                        icon = Icons.Filled.CalendarMonth,
-                        title = "Agenda livre",
-                        subtitle = "Cadastre vistorias, entregas e reuniões em Ferramentas → Agenda.",
-                    )
-                } else {
-                    pendingAgenda.forEach { ev ->
-                        Surface(
-                            onClick = onOpenTools,
-                            shape = RoundedCornerShape(14.dp),
-                            color = KhSurface,
-                            border = BorderStroke(1.dp, KhBorder),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                    tint = if (ev.kind == "prazo") KhDanger else KhSage,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = ev.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = KhTextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${ev.date}${if (ev.time.isNotBlank()) " · ${ev.time}" else ""}${if (ev.clientName.isNotBlank()) " · ${ev.clientName}" else ""}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = KhTextSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+        // Requests & Agenda (side-by-side 2-column on tablet, stacked on phone)
+        if (isTablet) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KhSectionHeader(eyebrow = "Portal de Clientes", title = "Solicitações recentes")
+                        val recent = serviceRequests.take(4)
+                        if (recent.isEmpty()) {
+                            KhEmptyState(Icons.Filled.FactCheck, "Tudo em dia", "Novos pedidos enviados pelo site aparecerão aqui em tempo real.")
+                        } else {
+                            recent.forEach { req ->
+                                Surface(onClick = onOpenClients, shape = RoundedCornerShape(14.dp), color = KhSurface, border = BorderStroke(1.dp, KhBorder), modifier = Modifier.fillMaxWidth()) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(req.clientName.ifBlank { req.clientEmail }, style = MaterialTheme.typography.titleSmall, color = KhTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${KhLabels.serviceType(req.serviceType)} · ${req.city.ifBlank { "PR" }}", style = MaterialTheme.typography.bodySmall, color = KhTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        KhStatusPill(KhLabels.requestStatus(req.status), statusToneFor(req.status))
+                                    }
                                 }
-                                KhStatusPill(ev.kind.replaceFirstChar { it.uppercase() }, tone = KhBadgeTone.SAGE)
+                            }
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KhSectionHeader(eyebrow = "Compromissos", title = "Próximas visitas & prazos")
+                        if (pendingAgenda.isEmpty()) {
+                            KhEmptyState(Icons.Filled.CalendarMonth, "Agenda livre", "Cadastre vistorias, entregas e reuniões em Ferramentas → Agenda.")
+                        } else {
+                            pendingAgenda.forEach { ev ->
+                                Surface(onClick = onOpenTools, shape = RoundedCornerShape(14.dp), color = KhSurface, border = BorderStroke(1.dp, KhBorder), modifier = Modifier.fillMaxWidth()) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Icon(Icons.Filled.CheckCircle, null, tint = if (ev.kind == "prazo") KhDanger else KhSage, modifier = Modifier.size(20.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(ev.title, style = MaterialTheme.typography.titleSmall, color = KhTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${ev.date}${if (ev.time.isNotBlank()) " · ${ev.time}" else ""}${if (ev.clientName.isNotBlank()) " · ${ev.clientName}" else ""}", style = MaterialTheme.typography.bodySmall, color = KhTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        KhStatusPill(ev.kind.replaceFirstChar { it.uppercase() }, tone = KhBadgeTone.SAGE)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    KhSectionHeader(eyebrow = "Portal de Clientes", title = "Solicitações recentes")
+                    val recent = serviceRequests.take(3)
+                    if (recent.isEmpty()) {
+                        KhEmptyState(
+                            icon = Icons.Filled.FactCheck,
+                            title = "Tudo em dia",
+                            subtitle = "Novos pedidos enviados pelo site aparecerão aqui em tempo real.",
+                        )
+                    } else {
+                        recent.forEach { req ->
+                            Surface(
+                                onClick = onOpenClients,
+                                shape = RoundedCornerShape(14.dp),
+                                color = KhSurface,
+                                border = BorderStroke(1.dp, KhBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = req.clientName.ifBlank { req.clientEmail },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = KhTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${KhLabels.serviceType(req.serviceType)} · ${req.city.ifBlank { "PR" }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = KhTextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    KhStatusPill(KhLabels.requestStatus(req.status), statusToneFor(req.status))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    KhSectionHeader(eyebrow = "Compromissos", title = "Próximas visitas & prazos")
+                    if (pendingAgenda.isEmpty()) {
+                        KhEmptyState(
+                            icon = Icons.Filled.CalendarMonth,
+                            title = "Agenda livre",
+                            subtitle = "Cadastre vistorias, entregas e reuniões em Ferramentas → Agenda.",
+                        )
+                    } else {
+                        pendingAgenda.forEach { ev ->
+                            Surface(
+                                onClick = onOpenTools,
+                                shape = RoundedCornerShape(14.dp),
+                                color = KhSurface,
+                                border = BorderStroke(1.dp, KhBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = if (ev.kind == "prazo") KhDanger else KhSage,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = ev.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = KhTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${ev.date}${if (ev.time.isNotBlank()) " · ${ev.time}" else ""}${if (ev.clientName.isNotBlank()) " · ${ev.clientName}" else ""}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = KhTextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    KhStatusPill(ev.kind.replaceFirstChar { it.uppercase() }, tone = KhBadgeTone.SAGE)
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
     }
 }
 

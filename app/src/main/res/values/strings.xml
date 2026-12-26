@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">KH Admin</string>
+    <string name="app_name">KH Engenharia</string>
     <string name="portal_firestore_database_id" translatable="false">ai-studio-khengenharia-f4ccce38-080a-4a1a-a87c-8c424088926b</string>
     <string name="nav_home">Início</string>
     <string name="nav_clients">Clientes</string>

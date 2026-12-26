@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,10 +40,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SquareFoot
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.DoorFront
 import androidx.compose.material.icons.outlined.Label
@@ -127,6 +130,9 @@ fun StudioBuilderScreen(
     onRemoveSelected: () -> Unit,
     onAddModel: (String) -> Unit,
     onAddWall: (Float, Float, Float, Float) -> Unit,
+    onAddRoomBox: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
+    onAddExactWall: (lengthM: Float, angleDeg: Float) -> Unit = { _, _ -> },
+    onCreateFromTemplate: (String, com.example.data.model.PropertyTemplate) -> Unit = { _, _ -> },
     onUpdateWall: (String, Float?, Float?, Boolean) -> Unit,
     onRemoveWall: (String) -> Unit,
     onAddOpening: (String, Float, OpeningType) -> Unit,
@@ -184,6 +190,8 @@ fun StudioBuilderScreen(
     var resetTrigger by remember { mutableIntStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
     var showRoomSettings by remember { mutableStateOf(false) }
+    var showTemplatesSheet by remember { mutableStateOf(false) }
+    var showExactMeasureDialog by remember { mutableStateOf(false) }
     var pendingLabelPos by remember { mutableStateOf<Pair<Float, Float>?>(null) }
 
     val catalogMap = state.catalogMap
@@ -194,8 +202,11 @@ fun StudioBuilderScreen(
     val selectedLabel = activeLevel.labels.firstOrNull { it.id == state.selectedLabelId }
     val selectedDimension = activeLevel.dimensions.firstOrNull { it.id == state.selectedDimensionId }
 
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val isTabletWide = maxWidth >= 840.dp
+
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
@@ -238,6 +249,16 @@ fun StudioBuilderScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { showTemplatesSheet = true },
+                            modifier = Modifier.testTag("studio_templates_btn"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.HomeWork,
+                                contentDescription = "Modelos de imóvel",
+                                tint = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 val ok = FloorplanExporter.exportAndSharePng(context, project, catalogMap)
@@ -363,8 +384,8 @@ fun StudioBuilderScreen(
                     }
                 }
 
-                // 2D CAD Drawing Toolbar
-                AnimatedVisibility(visible = is2DMode) {
+                // 2D CAD Drawing Toolbar (compact horizontal strip on phones; tablet uses vertical left rail)
+                AnimatedVisibility(visible = is2DMode && !isTabletWide) {
                     LazyRow(
                         modifier = Modifier.padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -382,20 +403,21 @@ fun StudioBuilderScreen(
                                 modifier = Modifier.testTag("studio_snap_btn"),
                             )
                         }
-                        val toolIcons = listOf(
-                            PlanTool.SELECT to Icons.Outlined.PanTool,
-                            PlanTool.WALL to Icons.Rounded.HorizontalRule,
-                            PlanTool.DOOR to Icons.Outlined.DoorFront,
-                            PlanTool.WINDOW to Icons.Outlined.Window,
-                            PlanTool.DIMENSION to Icons.Outlined.Straighten,
-                            PlanTool.LABEL to Icons.Outlined.Label,
-                        )
-                        items(toolIcons) { (tool, icon) ->
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = { showExactMeasureDialog = true },
+                                label = { Text("Medidas", style = MaterialTheme.typography.labelSmall) },
+                                leadingIcon = { Icon(Icons.Filled.SquareFoot, null, Modifier.size(15.dp)) },
+                                modifier = Modifier.testTag("studio_exact_measure_btn"),
+                            )
+                        }
+                        items(PlanTool.entries) { tool ->
                             FilterChip(
                                 selected = state.planTool == tool,
                                 onClick = { onPlanToolChange(tool) },
                                 label = { Text(tool.labelPt, style = MaterialTheme.typography.labelSmall) },
-                                leadingIcon = { Icon(icon, null, Modifier.size(15.dp)) },
+                                leadingIcon = { Icon(studioToolIcon(tool), null, Modifier.size(15.dp)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -408,37 +430,53 @@ fun StudioBuilderScreen(
             }
         }
 
-        // Main Interactive Viewport
-        Box(
+        // Main Interactive Viewport (3-pane SketchUp desktop workspace on tablets >= 840.dp)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            if (is2DMode) {
-                FloorplanEditor2D(
-                    project = project,
-                    catalogMap = catalogMap,
+            if (isTabletWide && is2DMode) {
+                StudioTabletToolRail(
                     activeTool = state.planTool,
-                    selectedInstanceId = state.selectedPlacedInstanceId,
-                    selectedWallId = state.selectedWallId,
-                    selectedOpeningId = state.selectedOpeningId,
-                    selectedLabelId = state.selectedLabelId,
-                    selectedDimensionId = state.selectedDimensionId,
                     snapToGrid = state.snapToGrid,
-                    onSelectFurniture = onSelectFurniture,
-                    onSelectWall = onSelectWall,
-                    onSelectOpening = onSelectOpening,
-                    onSelectLabel = onSelectLabel,
-                    onSelectDimension = onSelectDimension,
-                    onMoveItem = onMoveItem,
-                    onMoveEnd = onMoveEnd,
-                    onAddWall = onAddWall,
-                    onAddOpening = onAddOpening,
-                    onAddDimension = onAddDimension,
-                    onRequestLabel = { x, z -> pendingLabelPos = x to z },
-                    modifier = Modifier.testTag("studio_floorplan_2d"),
+                    onSelectTool = onPlanToolChange,
+                    onToggleSnap = onToggleSnap,
+                    onOpenExactMeasure = { showExactMeasureDialog = true },
                 )
-            } else {
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize(),
+            ) {
+                if (is2DMode) {
+                    FloorplanEditor2D(
+                        project = project,
+                        catalogMap = catalogMap,
+                        activeTool = state.planTool,
+                        selectedInstanceId = state.selectedPlacedInstanceId,
+                        selectedWallId = state.selectedWallId,
+                        selectedOpeningId = state.selectedOpeningId,
+                        selectedLabelId = state.selectedLabelId,
+                        selectedDimensionId = state.selectedDimensionId,
+                        snapToGrid = state.snapToGrid,
+                        onSelectFurniture = onSelectFurniture,
+                        onSelectWall = onSelectWall,
+                        onSelectOpening = onSelectOpening,
+                        onSelectLabel = onSelectLabel,
+                        onSelectDimension = onSelectDimension,
+                        onMoveItem = onMoveItem,
+                        onMoveEnd = onMoveEnd,
+                        onAddWall = onAddWall,
+                        onAddRoomBox = onAddRoomBox,
+                        onAddOpening = onAddOpening,
+                        onAddDimension = onAddDimension,
+                        onRequestLabel = { x, z -> pendingLabelPos = x to z },
+                        modifier = Modifier.testTag("studio_floorplan_2d"),
+                    )
+                } else {
                 RoomBuilderGLView(
                     project = project,
                     loadedModels = state.loadedModels,
@@ -505,10 +543,41 @@ fun StudioBuilderScreen(
                     }
                 }
             }
+
+            if (isTabletWide) {
+                StudioTabletInspectorPanel(
+                    project = project,
+                    catalogMap = catalogMap,
+                    selectedItem = selectedItem,
+                    selectedCatalogItem = selectedCatalogItem,
+                    selectedWall = selectedWall,
+                    selectedOpening = selectedOpening,
+                    selectedLabel = selectedLabel,
+                    selectedDimension = selectedDimension,
+                    onAddFurnitureClick = { showAddSheet = true },
+                    onOpenTemplatesClick = { showTemplatesSheet = true },
+                    onSelectFurniture = onSelectFurniture,
+                    onSelectWall = onSelectWall,
+                    onSelectOpening = onSelectOpening,
+                    onRotateDelta = onRotateDelta,
+                    onScaleChange = onScaleChange,
+                    onElevationChange = onElevationChange,
+                    onDuplicateSelected = onDuplicateSelected,
+                    onRemoveSelected = onRemoveSelected,
+                    onInspectModel = onInspectModel,
+                    onUpdateWall = onUpdateWall,
+                    onRemoveWall = onRemoveWall,
+                    onUpdateOpening = onUpdateOpening,
+                    onRemoveOpening = onRemoveOpening,
+                    onRemoveLabel = onRemoveLabel,
+                    onRemoveDimension = onRemoveDimension,
+                    onMoveEnd = onMoveEnd,
+                )
+            }
         }
 
-        // Bottom Studio Dock
-        Surface(
+        // Bottom Studio Dock (phones & narrow windows; wide tablets use the right docked panel)
+        if (!isTabletWide) Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             tonalElevation = 4.dp,
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
@@ -848,6 +917,25 @@ fun StudioBuilderScreen(
             }
         }
     }
+    }
+
+    if (showExactMeasureDialog) {
+        ExactMeasureDialog(
+            onDismiss = { showExactMeasureDialog = false },
+            onCreateWall = onAddExactWall,
+            onCreateRoomBox = { w, d -> onAddRoomBox(-w * 0.5f, -d * 0.5f, w * 0.5f, d * 0.5f) },
+        )
+    }
+
+    if (showTemplatesSheet) {
+        PropertyTemplatesSheet(
+            onDismiss = { showTemplatesSheet = false },
+            onSelectTemplate = { tpl, customName ->
+                onCreateFromTemplate(customName, tpl)
+                is2DMode = true
+            },
+        )
+    }
 
     // Add Label Dialog
     pendingLabelPos?.let { (lx, lz) ->
@@ -970,9 +1058,9 @@ fun StudioBuilderScreen(
 
                 Column {
                     Text(String.format(Locale.US, "Largura: %.1f m", project.widthM), style = MaterialTheme.typography.labelLarge)
-                    Slider(value = project.widthM, onValueChange = { onUpdateRoomSettings(null, it, null, null, null, null, null) }, valueRange = 2.5f..9.5f)
+                    Slider(value = project.widthM, onValueChange = { onUpdateRoomSettings(null, it, null, null, null, null, null) }, valueRange = 2.5f..16.0f)
                     Text(String.format(Locale.US, "Profundidade: %.1f m", project.depthM), style = MaterialTheme.typography.labelLarge)
-                    Slider(value = project.depthM, onValueChange = { onUpdateRoomSettings(null, null, it, null, null, null, null) }, valueRange = 2.5f..9.5f)
+                    Slider(value = project.depthM, onValueChange = { onUpdateRoomSettings(null, null, it, null, null, null, null) }, valueRange = 2.5f..16.0f)
                     Text(String.format(Locale.US, "Bússola Solar (Norte): %.0f°", project.compassAngleDeg), style = MaterialTheme.typography.labelLarge)
                     Slider(value = project.compassAngleDeg, onValueChange = { onUpdateRoomSettings(null, null, null, null, null, null, it) }, valueRange = 0f..360f)
                 }
@@ -1022,6 +1110,7 @@ fun StudioBuilderScreen(
                 }
             }
         }
+    }
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Architecture
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.RequestQuote
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Architecture
 import androidx.compose.material.icons.outlined.Construction
 import androidx.compose.material.icons.outlined.GridView
@@ -358,7 +361,7 @@ private fun KhAuthenticatedShell(
                                 IconButton(onClick = { navController.popBackStack() }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Voltar ao KH Admin",
+                                        contentDescription = "Voltar ao KH Engenharia",
                                         tint = KhSage,
                                     )
                                 }
@@ -409,6 +412,16 @@ private fun KhAuthenticatedShell(
                     if (useRail) {
                         NavigationRail(
                             containerColor = KhSurface,
+                            header = {
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_kh_admin_logo),
+                                    contentDescription = "KH Engenharia",
+                                    modifier = Modifier
+                                        .padding(top = 12.dp, bottom = 8.dp)
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp)),
+                                )
+                            },
                             modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
                         ) {
                             tabs.forEach { tab ->
@@ -422,8 +435,26 @@ private fun KhAuthenticatedShell(
                                             contentDescription = tab.label,
                                         )
                                     },
-                                    label = { Text(tab.label) },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
+                                        selectedIconColor = KhSage,
+                                        selectedTextColor = KhSage,
+                                        indicatorColor = KhSageContainer,
+                                        unselectedIconColor = KhTextMuted,
+                                        unselectedTextColor = KhTextMuted,
+                                    ),
                                     modifier = Modifier.testTag(tab.tag),
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                                modifier = Modifier.padding(bottom = 12.dp).testTag("rail_settings_button"),
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Filled.Settings,
+                                    contentDescription = "Configurações",
+                                    tint = KhSage,
                                 )
                             }
                         }
@@ -643,6 +674,9 @@ private fun KhAuthenticatedShell(
                                 onRemoveSelected = builderVm::removeSelectedItem,
                                 onAddModel = builderVm::addModelToActiveRoom,
                                 onAddWall = builderVm::addWall,
+                                onAddRoomBox = builderVm::addRoomBox,
+                                onAddExactWall = { len, ang -> builderVm.addWallByLengthAngle(len, ang) },
+                                onCreateFromTemplate = { name, tpl -> builderVm.createProjectFromTemplate(name, tpl) },
                                 onUpdateWall = { wallId, thick, height, persist ->
                                     builderVm.updateWallDimensions(wallId, thick, height, persist = persist, recordHistory = persist)
                                 },

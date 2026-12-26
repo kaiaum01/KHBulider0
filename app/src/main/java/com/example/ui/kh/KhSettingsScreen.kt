@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -169,7 +170,7 @@ fun KhSettingsScreen(
                             color = KhTextPrimary,
                         )
                         Text(
-                            text = "KH Admin · v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                            text = "KH Engenharia · v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.labelSmall,
                             color = KhSage,
                         )
@@ -197,7 +198,10 @@ fun KhSettingsScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(max = 840.dp)
+                .align(Alignment.CenterHorizontally),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
