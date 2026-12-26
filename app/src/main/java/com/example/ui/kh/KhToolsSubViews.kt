@@ -75,6 +75,9 @@ import com.example.ui.theme.KhSurfaceElevated
 import com.example.ui.theme.KhTextMuted
 import com.example.ui.theme.KhTextPrimary
 import com.example.ui.theme.KhTextSecondary
+import com.example.settings.AppPreferences
+import com.example.settings.formatBdi
+import com.example.settings.parseBdi
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -92,13 +95,10 @@ fun ProposalsToolView(
     var client by remember { mutableStateOf("") }
     var itemDesc by remember { mutableStateOf("Projeto arquitetônico completo") }
     var itemValue by remember { mutableStateOf("") }
-    val defaultBdi = remember { com.example.settings.AppPreferences.get(context).defaultBdiPercent }
-    var bdiPct by remember {
-        mutableStateOf(
-            if (defaultBdi % 1.0 == 0.0) defaultBdi.toInt().toString()
-            else String.format(Locale.US, "%.1f", defaultBdi),
-        )
-    }
+    val defaults = remember { AppPreferences.get(context) }
+    var bdiPct by remember { mutableStateOf(formatBdi(defaults.defaultBdiPercent)) }
+    val bdi = parseBdi(bdiPct)
+    val base = itemValue.trim().replace(",", ".").toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 
     Column(modifier = Modifier.fillMaxSize().background(KhObsidianBg)) {
         TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp).height(48.dp)) {
@@ -116,19 +116,21 @@ fun ProposalsToolView(
                         OutlinedTextField(value = client, onValueChange = { client = it }, label = { Text("Cliente") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = itemDesc, onValueChange = { itemDesc = it }, label = { Text("Escopo principal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = itemValue, onValueChange = { itemValue = it }, label = { Text("Valor base (R$)") }, singleLine = true, modifier = Modifier.weight(1.3f))
-                            OutlinedTextField(value = bdiPct, onValueChange = { bdiPct = it }, label = { Text("BDI %") }, singleLine = true, modifier = Modifier.weight(0.7f))
+                            OutlinedTextField(value = itemValue, isError = itemValue.isNotBlank() && base == null, onValueChange = { itemValue = it }, label = { Text("Valor base (R$)") }, singleLine = true, modifier = Modifier.weight(1.3f))
+                            OutlinedTextField(value = bdiPct, isError = bdi == null, onValueChange = { bdiPct = it }, label = { Text("BDI %") }, singleLine = true, modifier = Modifier.weight(0.7f))
                         }
+                        if (bdi == null) Text("Informe um BDI de 0 a 200%.", color = MaterialTheme.colorScheme.error)
+                        if (itemValue.isNotBlank() && base == null) Text("Informe um valor base válido.", color = MaterialTheme.colorScheme.error)
                         Button(
+                            enabled = title.isNotBlank() && base != null && bdi != null,
                             onClick = {
-                                if (title.isNotBlank()) {
-                                    val base = itemValue.replace(",", ".").toDoubleOrNull() ?: 0.0
-                                    val bdi = bdiPct.replace(",", ".").toDoubleOrNull() ?: defaultBdi
+                                if (title.isNotBlank() && base != null && bdi != null) {
                                     onSaveProposal(
                                         KhProposal(
                                             title = title.trim(),
                                             clientName = client.trim(),
                                             bdiPercent = bdi,
+                                            validityDays = defaults.defaultProposalValidityDays.toLong(),
                                             items = listOf(
                                                 mapOf("name" to itemDesc.trim(), "unit" to "vb", "qty" to 1.0, "unitPrice" to base),
                                             ),
@@ -515,7 +517,8 @@ fun CalculatorAndDeliveryToolView(
     var heightM by remember { mutableStateOf("2.8") }
     var wastePct by remember { mutableStateOf("10") }
     var costPerSqM by remember { mutableStateOf("120") }
-    var bdiPct by remember { mutableStateOf("15") }
+    val context = LocalContext.current
+    var bdiPct by remember { mutableStateOf(formatBdi(AppPreferences.get(context).defaultBdiPercent)) }
     var newCheckLabel by remember { mutableStateOf("") }
 
     val w = widthM.replace(",", ".").toDoubleOrNull() ?: 0.0
@@ -523,14 +526,14 @@ fun CalculatorAndDeliveryToolView(
     val h = heightM.replace(",", ".").toDoubleOrNull() ?: 0.0
     val waste = (wastePct.replace(",", ".").toDoubleOrNull() ?: 10.0) / 100.0
     val unitCost = costPerSqM.replace(",", ".").toDoubleOrNull() ?: 0.0
-    val bdi = (bdiPct.replace(",", ".").toDoubleOrNull() ?: 15.0) / 100.0
+    val bdi = parseBdi(bdiPct)
 
     val floorArea = w * l
     val floorWithWaste = floorArea * (1.0 + waste)
     val perimeter = 2.0 * (w + l)
     val wallArea = perimeter * h
     val paintCans = if (wallArea > 0) ceil((wallArea * 2.0) / 36.0).toInt() else 0
-    val totalWithBdi = (floorWithWaste * unitCost) * (1.0 + bdi)
+    val totalWithBdi = bdi?.let { floorWithWaste * unitCost * (1.0 + it / 100.0) }
 
     Column(modifier = Modifier.fillMaxSize().background(KhObsidianBg)) {
         TextButton(onClick = onBack, modifier = Modifier.padding(horizontal = 12.dp).height(48.dp)) {
@@ -552,14 +555,16 @@ fun CalculatorAndDeliveryToolView(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(value = wastePct, onValueChange = { wastePct = it }, label = { Text("Perda %") }, singleLine = true, modifier = Modifier.weight(1f))
                             OutlinedTextField(value = costPerSqM, onValueChange = { costPerSqM = it }, label = { Text("R$/m²") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = bdiPct, onValueChange = { bdiPct = it }, label = { Text("BDI %") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = bdiPct, isError = bdi == null, onValueChange = { bdiPct = it }, label = { Text("BDI %") }, singleLine = true, modifier = Modifier.weight(1f))
                         }
                         Surface(color = KhSurfaceElevated, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("Piso líquido: ${String.format(Locale("pt", "BR"), "%.2f", floorArea)} m² | c/ perda: ${String.format(Locale("pt", "BR"), "%.2f", floorWithWaste)} m²", style = MaterialTheme.typography.bodySmall, color = KhTextPrimary)
                                 Text("Rodapé/perímetro: ${String.format(Locale("pt", "BR"), "%.2f", perimeter)} m | Paredes: ${String.format(Locale("pt", "BR"), "%.2f", wallArea)} m²", style = MaterialTheme.typography.bodySmall, color = KhTextSecondary)
                                 Text("Tinta (2 demãos): ~$paintCans galão(ões) de 3,6 L", style = MaterialTheme.typography.bodySmall, color = KhTextSecondary)
-                                Text("Estimativa c/ BDI: ${DocumentExportEngine.formatBrl(totalWithBdi)}", style = MaterialTheme.typography.titleSmall, color = KhSage)
+                                if (totalWithBdi == null) {
+                                    Text("Informe um BDI de 0 a 200%.", color = MaterialTheme.colorScheme.error)
+                                } else Text("Estimativa c/ BDI: ${DocumentExportEngine.formatBrl(totalWithBdi)}", style = MaterialTheme.typography.titleSmall, color = KhSage)
                             }
                         }
                     }

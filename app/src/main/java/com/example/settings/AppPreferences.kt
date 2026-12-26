@@ -12,7 +12,6 @@ data class KhAppPreferences(
     val showOfflineBanner: Boolean = true,
     val defaultBdiPercent: Double = 15.0,
     val defaultProposalValidityDays: Int = 15,
-    val defaultIfcSchema: String = "IFC4",
     val defaultSnapToGrid: Boolean = true,
     val defaultLightingPresetName: String = LightingPreset.STUDIO.name,
 ) {
@@ -27,11 +26,8 @@ object AppPreferences {
     private const val KEY_SHOW_OFFLINE_BANNER = "show_offline_banner"
     private const val KEY_DEFAULT_BDI = "default_bdi_percent"
     private const val KEY_DEFAULT_VALIDITY_DAYS = "default_proposal_validity_days"
-    private const val KEY_DEFAULT_IFC_SCHEMA = "default_ifc_schema"
     private const val KEY_DEFAULT_SNAP = "default_snap_to_grid"
     private const val KEY_DEFAULT_LIGHTING = "default_lighting_preset"
-
-    val supportedIfcSchemas = listOf("IFC4", "IFC2X3", "IFC4X3")
 
     @Volatile
     private var prefsInstance: SharedPreferences? = null
@@ -57,17 +53,14 @@ object AppPreferences {
     }
 
     private fun readFrom(sp: SharedPreferences): KhAppPreferences {
-        val schema = sp.getString(KEY_DEFAULT_IFC_SCHEMA, "IFC4").orEmpty()
-            .takeIf { it in supportedIfcSchemas } ?: "IFC4"
         val lighting = sp.getString(KEY_DEFAULT_LIGHTING, LightingPreset.STUDIO.name).orEmpty()
             .takeIf { name -> LightingPreset.entries.any { it.name == name } }
             ?: LightingPreset.STUDIO.name
         return KhAppPreferences(
             autoCheckUpdates = sp.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
             showOfflineBanner = sp.getBoolean(KEY_SHOW_OFFLINE_BANNER, true),
-            defaultBdiPercent = sp.getFloat(KEY_DEFAULT_BDI, 15.0f).toDouble().coerceIn(0.0, 200.0),
+            defaultBdiPercent = storedBdi(sp.all[KEY_DEFAULT_BDI]),
             defaultProposalValidityDays = sp.getInt(KEY_DEFAULT_VALIDITY_DAYS, 15).coerceIn(1, 365),
-            defaultIfcSchema = schema,
             defaultSnapToGrid = sp.getBoolean(KEY_DEFAULT_SNAP, true),
             defaultLightingPresetName = lighting,
         )
@@ -79,9 +72,8 @@ object AppPreferences {
         sp.edit()
             .putBoolean(KEY_AUTO_CHECK_UPDATES, next.autoCheckUpdates)
             .putBoolean(KEY_SHOW_OFFLINE_BANNER, next.showOfflineBanner)
-            .putFloat(KEY_DEFAULT_BDI, next.defaultBdiPercent.coerceIn(0.0, 200.0).toFloat())
+            .putString(KEY_DEFAULT_BDI, next.defaultBdiPercent.toString())
             .putInt(KEY_DEFAULT_VALIDITY_DAYS, next.defaultProposalValidityDays.coerceIn(1, 365))
-            .putString(KEY_DEFAULT_IFC_SCHEMA, next.defaultIfcSchema)
             .putBoolean(KEY_DEFAULT_SNAP, next.defaultSnapToGrid)
             .putString(KEY_DEFAULT_LIGHTING, next.defaultLightingPresetName)
             .apply()
@@ -100,15 +92,10 @@ object AppPreferences {
         context: Context,
         bdiPercent: Double,
         validityDays: Int,
-        ifcSchema: String,
     ) {
-        val cleanSchema = ifcSchema.takeIf { it in supportedIfcSchemas } ?: "IFC4"
+        require(bdiPercent in 0.0..200.0 && validityDays in 1..365)
         update(context) {
-            it.copy(
-                defaultBdiPercent = bdiPercent.coerceIn(0.0, 200.0),
-                defaultProposalValidityDays = validityDays.coerceIn(1, 365),
-                defaultIfcSchema = cleanSchema,
-            )
+            it.copy(defaultBdiPercent = bdiPercent, defaultProposalValidityDays = validityDays)
         }
     }
 

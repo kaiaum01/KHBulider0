@@ -1,5 +1,7 @@
 package com.example.export
 
+import com.example.settings.formatBdi
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -126,7 +128,7 @@ object DocumentExportEngine {
         }
         sb.appendLine("------------------------------------------------------------")
         sb.appendLine("Subtotal direto: ${formatBrl(subtotal)}")
-        sb.appendLine("BDI (${String.format(Locale("pt", "BR"), "%.1f", proposal.bdiPercent)}%): ${formatBrl(bdiVal)}")
+        sb.appendLine("BDI (${formatBdi(proposal.bdiPercent)}%): ${formatBrl(bdiVal)}")
         sb.appendLine("INVESTIMENTO TOTAL: ${formatBrl(total)}")
         if (proposal.notes.isNotBlank()) {
             sb.appendLine()

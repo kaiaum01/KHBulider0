@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.2.0)'
+        description: 'Tag da release (ex: v2.2.1)'
         required: false
-        default: 'v2.2.0'
+        default: 'v2.2.1'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +126,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.2.0"
+            TAG="v2.2.1"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.2.0}"
+          SAFE_TAG="${SAFE_TAG:-v2.2.1}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -171,13 +171,11 @@ jobs:
           body: |
             ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            Super-app oficial **KH Engenharia** (`CREA-PR PR-232385/D · Umuarama, PR`), com logotipo metálico **KH**, interface adaptativa para celular e tablet, e estúdio de desenho arquitetônico inspirado no SketchUp.
-
-            ### Novidades
-            - **Nome restaurado para KH Engenharia** mantendo o novo logotipo e ícone metálico **KH**
-            - **Interface adaptativa para Tablet** (rail lateral com marca, painel inicial em grade multi-colunas e Estúdio 3D em modo desktop com barra de ferramentas à esquerda e inspetor de propriedades à direita)
-            - **Desenho de novos imóveis inspirado no SketchUp** (ferramenta Retângulo para cômodos completos, inferência magnética nos eixos X vermelho / Z verde, snap em cantos, ferramenta Altura Push/Pull, entrada exata de medidas e modelos prontos: Studio, Casa 2Q, Residência 3S e Sala Comercial)
-            - **Configurações do App, BIM & IFC4, Auto-update e Login Google reforçado**
+            ### Correções
+            - O BDI mantém as casas decimais nas configurações, propostas, estimativas e documentos.
+            - O aplicativo informa quando o BDI ou a validade estão fora da faixa permitida e impede o salvamento.
+            - Novas propostas manuais usam a validade definida nas configurações.
+            - As configurações mostram IFC4 como formato de exportação BIM. A importação permanece inalterada.
 
             > **Assinatura SHA-1:** `${{ steps.keystore.outputs.sha1 }}`
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).

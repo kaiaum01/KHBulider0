@@ -79,7 +79,9 @@ import com.example.ui.theme.KhTextMuted
 import com.example.ui.theme.KhTextPrimary
 import com.example.ui.theme.KhTextSecondary
 import com.example.update.AppUpdateManager
-import java.util.Locale
+import com.example.settings.formatBdi
+import com.example.settings.parseBdi
+import com.example.settings.parseValidityDays
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,17 +104,13 @@ fun KhSettingsScreen(
     val appSha1 = remember { getAppSigningDigest(context, "SHA-1") }
 
     var bdiInput by remember(appPrefs.defaultBdiPercent) {
-        mutableStateOf(
-            if (appPrefs.defaultBdiPercent % 1.0 == 0.0) appPrefs.defaultBdiPercent.toInt().toString()
-            else String.format(Locale.US, "%.1f", appPrefs.defaultBdiPercent),
-        )
+        mutableStateOf(formatBdi(appPrefs.defaultBdiPercent))
     }
     var validityInput by remember(appPrefs.defaultProposalValidityDays) {
         mutableStateOf(appPrefs.defaultProposalValidityDays.toString())
     }
-    var selectedIfcSchema by remember(appPrefs.defaultIfcSchema) {
-        mutableStateOf(appPrefs.defaultIfcSchema)
-    }
+    val bdi = parseBdi(bdiInput)
+    val days = parseValidityDays(validityInput)
 
     var fullName by remember { mutableStateOf(contractorSettings.fullName) }
     var companyName by remember { mutableStateOf(contractorSettings.companyName) }
@@ -180,6 +178,8 @@ fun KhSettingsScreen(
                     onClick = {
                         AppPreferences.resetDefaults(context)
                         val reset = AppPreferences.get(context)
+                        bdiInput = formatBdi(reset.defaultBdiPercent)
+                        validityInput = reset.defaultProposalValidityDays.toString()
                         onApplyBuilderPrefs(reset.defaultSnapToGrid, reset.defaultLightingPreset)
                         onShowMessage("Preferências restauradas para o padrão.")
                     },
@@ -270,12 +270,13 @@ fun KhSettingsScreen(
             item {
                 SettingsSectionCard(
                     title = "Engenharia, Orçamentos & BIM",
-                    subtitle = "Valores pré-preenchidos em novas propostas e modelos",
+                    subtitle = "Valores padrão para novas propostas",
                     icon = Icons.Filled.Engineering,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
                             value = bdiInput,
+                            isError = bdi == null,
                             onValueChange = { bdiInput = it },
                             label = { Text("BDI padrão (%)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -284,6 +285,7 @@ fun KhSettingsScreen(
                         )
                         OutlinedTextField(
                             value = validityInput,
+                            isError = days == null,
                             onValueChange = { validityInput = it },
                             label = { Text("Validade (dias)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -291,6 +293,8 @@ fun KhSettingsScreen(
                             modifier = Modifier.weight(1f).testTag("settings_validity_input"),
                         )
                     }
+                    if (bdi == null) Text("Informe um BDI de 0 a 200%.", color = MaterialTheme.colorScheme.error)
+                    if (days == null) Text("Informe uma validade de 1 a 365 dias inteiros.", color = MaterialTheme.colorScheme.error)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -304,27 +308,15 @@ fun KhSettingsScreen(
                         }
                     }
                     Text(
-                        text = "Esquema IFC preferido",
+                        text = "Formato de exportação BIM: IFC4",
                         style = MaterialTheme.typography.labelMedium,
                         color = KhTextSecondary,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        AppPreferences.supportedIfcSchemas.forEach { schema ->
-                            FilterChip(
-                                selected = selectedIfcSchema == schema,
-                                onClick = { selectedIfcSchema = schema },
-                                label = { Text(schema) },
-                            )
-                        }
-                    }
                     Button(
+                        enabled = bdi != null && days != null,
                         onClick = {
-                            val bdi = bdiInput.replace(",", ".").toDoubleOrNull()?.coerceIn(0.0, 200.0) ?: 15.0
-                            val days = validityInput.toIntOrNull()?.coerceIn(1, 365) ?: 15
-                            AppPreferences.setEngineeringDefaults(context, bdi, days, selectedIfcSchema)
+                            if (bdi == null || days == null) return@Button
+                            AppPreferences.setEngineeringDefaults(context, bdi, days)
                             onShowMessage("Padrões de engenharia salvos!")
                         },
                         colors = ButtonDefaults.buttonColors(
