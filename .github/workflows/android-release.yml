@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.4.0)'
+        description: 'Tag da release (ex: v2.5.0)'
         required: false
-        default: 'v2.4.0'
+        default: 'v2.5.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +126,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.4.0"
+            TAG="v2.5.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.4.0}"
+          SAFE_TAG="${SAFE_TAG:-v2.5.0}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -177,18 +177,10 @@ jobs:
           body: |
             ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            ### Desenho e cotas
-            - A ferramenta Medidas mostra uma prévia de cômodos e paredes, com posição, altura, espessura e opção de criar paralelas.
-            - As dimensões digitadas são preservadas mesmo com a grade ativa.
-            - Selecione uma parede e toque em Cotar parede ou adicione cotas ao desenhar. Arraste a linha para reposicioná-la e escolha m, cm ou mm.
-            - A planta e o PNG usam linhas auxiliares, marcas diagonais e medidas alinhadas com a cota.
-            - O editor verifica se portas e janelas cabem nas paredes e se há sobreposição de vãos.
-
-            ### Histórico e proteção dos projetos
-            - Consulte até 30 etapas por projeto e volte a versões anteriores mesmo depois de fechar o aplicativo.
-            - Desfaça um arraste ou ajuste de controle em uma única etapa. Notas, orçamento e checklist são preservados.
-            - Acompanhe o salvamento local e tente novamente em caso de falha.
-            - Se o arquivo principal não abrir, o aplicativo procura uma cópia local e protege os arquivos contra substituição por projetos de exemplo.
+            ### Desenhar casa
+            - No Estúdio, toque em Desenhar casa e marque os cantos da planta em sequência.
+            - Ajuste os pontos, amplie a grade e feche o contorno para calcular a área e criar um novo projeto.
+            - A planta, o piso 3D e as exportações PNG e IFC acompanham o contorno, inclusive em casas em L.
 
             > **Assinatura SHA-1:** `${{ steps.keystore.outputs.sha1 }}`
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).

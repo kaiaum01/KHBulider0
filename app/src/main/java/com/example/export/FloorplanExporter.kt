@@ -91,6 +91,17 @@ object FloorplanExporter {
         val rLeft = cx - rw * 0.5f
         val rTop = cy - rd * 0.5f
 
+        canvas.save()
+        if (project.outline.size >= 3) {
+            canvas.clipPath(Path().apply {
+                project.outline.forEachIndexed { index, p ->
+                    val x = cx + p.x * ppm
+                    val y = cy + p.z * ppm
+                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            })
+        }
         // Floor fill
         val floorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = (0xFF000000L or (project.floorStyle.baseHex and 0xFFFFFFL)).toInt()
@@ -117,6 +128,7 @@ object FloorplanExporter {
             gz += 0.5f
         }
 
+        canvas.restore()
         // Furniture footprints
         val itemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#175E74")

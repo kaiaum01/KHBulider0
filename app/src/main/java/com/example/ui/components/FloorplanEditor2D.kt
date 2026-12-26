@@ -440,6 +440,10 @@ fun FloorplanEditor2D(
             val left = cx - rw * 0.5f
             val top = cy - rd * 0.5f
 
+            if (room.outline.size >= 3) {
+                drawContext.canvas.save()
+                drawContext.canvas.clipPath(outlinePath(room, cx, cy, ppm))
+            }
             // Floor slab fill
             drawRect(
                 color = floorColor.copy(alpha = 0.85f),
@@ -488,6 +492,8 @@ fun FloorplanEditor2D(
                 strokeWidth = 1.6f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
             )
+
+            if (room.outline.size >= 3) drawContext.canvas.restore()
 
             // Furniture footprints
             val itemTextPaint = android.graphics.Paint().apply {
@@ -792,6 +798,15 @@ fun FloorplanEditor2D(
     }
 }
 
+private fun outlinePath(room: RoomProject, cx: Float, cy: Float, ppm: Float) = Path().apply {
+    room.outline.forEachIndexed { i, p ->
+        val x = cx + p.x * ppm
+        val z = cy + p.z * ppm
+        if (i == 0) moveTo(x, z) else lineTo(x, z)
+    }
+    close()
+}
+
 @Composable
 fun RoomMiniPlan(
     project: RoomProject,
@@ -814,7 +829,8 @@ fun RoomMiniPlan(
         val cx = size.width * 0.5f
         val cy = size.height * 0.5f
 
-        drawRoundRect(
+        if (project.outline.size >= 3) drawPath(outlinePath(project, cx, cy, ppm), floorColor)
+        else drawRoundRect(
             color = floorColor,
             topLeft = Offset(left, top),
             size = Size(rw, rd),

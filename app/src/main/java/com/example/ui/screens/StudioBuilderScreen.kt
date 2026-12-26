@@ -157,9 +157,19 @@ fun StudioBuilderScreen(
     onInspectModel: (CatalogItem) -> Unit,
     onShowMessage: (String) -> Unit,
     onCreateStarterRoom: () -> Unit,
+    onCreateHouse: (String, List<com.example.data.model.PlanPoint>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    var sketch by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var is2DMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (sketch) {
+        HouseSketch(onCancel = { sketch = false }, onCreate = { name, points ->
+            onCreateHouse(name, points)
+            is2DMode = true
+            sketch = false
+        })
+    }
     val project = state.activeProject
     if (project == null) {
         Column(
@@ -172,7 +182,8 @@ fun StudioBuilderScreen(
                 body = "Crie seu primeiro espaço 3D para posicionar os móveis do catálogo.",
                 icon = Icons.Outlined.ViewInAr,
             )
-            Button(onClick = onCreateStarterRoom) {
+            Button(onClick = { sketch = true }) { Text("Desenhar casa") }
+            OutlinedButton(onClick = onCreateStarterRoom) {
                 Icon(Icons.Filled.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Criar Sala de Estar")
@@ -193,7 +204,6 @@ fun StudioBuilderScreen(
         StudioHistoryDialog(state, onMoveHistory, onDismiss = { showHistory = false })
     }
 
-    var is2DMode by remember { mutableStateOf(false) }
     var resetTrigger by remember { mutableIntStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
     var showRoomSettings by remember { mutableStateOf(false) }
@@ -360,6 +370,15 @@ fun StudioBuilderScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = { sketch = true },
+                            label = { Text("Desenhar casa") },
+                            leadingIcon = { Icon(Icons.Filled.HomeWork, null, Modifier.size(16.dp)) },
+                            modifier = Modifier.testTag("studio_draw_house"),
+                        )
+                    }
                     if (is2DMode && selectedWall != null) {
                         item {
                             FilterChip(
@@ -1111,10 +1130,14 @@ fun StudioBuilderScreen(
                 )
 
                 Column {
+                    if (project.outline.isNotEmpty()) {
+                        Text(String.format(Locale.forLanguageTag("pt-BR"), "Área da planta desenhada: %.2f m²", project.areaSqM))
+                    } else {
                     Text(String.format(Locale.US, "Largura: %.1f m", project.widthM), style = MaterialTheme.typography.labelLarge)
                     Slider(value = project.widthM, onValueChange = { onUpdateRoomSettings(null, it, null, null, null, null, null) }, valueRange = 2.5f..16.0f)
                     Text(String.format(Locale.US, "Profundidade: %.1f m", project.depthM), style = MaterialTheme.typography.labelLarge)
                     Slider(value = project.depthM, onValueChange = { onUpdateRoomSettings(null, null, it, null, null, null, null) }, valueRange = 2.5f..16.0f)
+                    }
                     Text(String.format(Locale.US, "Bússola Solar (Norte): %.0f°", project.compassAngleDeg), style = MaterialTheme.typography.labelLarge)
                     Slider(value = project.compassAngleDeg, onValueChange = { onUpdateRoomSettings(null, null, null, null, null, null, it) }, valueRange = 0f..360f)
                 }

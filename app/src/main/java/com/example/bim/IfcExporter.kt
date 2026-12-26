@@ -199,6 +199,20 @@ object IfcExporter {
             return sb.add("IFCPRODUCTDEFINITIONSHAPE($,$,(#$rep))")
         }
 
+        fun floorShape(height: Double): Int {
+            val points = project.outline
+            if (points.size < 3) return addBoxProductShape(project.widthM.toDouble(), project.depthM.toDouble(), height)
+            val vertices = points.map { p ->
+                sb.add("IFCCARTESIANPOINT((${fmt(p.x.toDouble())},${fmt(-p.z.toDouble())}))")
+            }
+            val refs = (vertices + vertices.first()).joinToString(",") { "#$it" }
+            val path = sb.add("IFCPOLYLINE(($refs))")
+            val profile = sb.add("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#$path)")
+            val solid = sb.add("IFCEXTRUDEDAREASOLID(#$profile,#$worldPlacement,#$dirZ,${fmt(height)})")
+            val rep = sb.add("IFCSHAPEREPRESENTATION(#$bodySubCtx,'Body','SweptSolid',(#$solid))")
+            return sb.add("IFCPRODUCTDEFINITIONSHAPE($,$,(#$rep))")
+        }
+
         fun addPlacement(parentPlacement: Int, x: Double, y: Double, z: Double, angleRad: Double): Int {
             val pt = sb.add("IFCCARTESIANPOINT((${fmt(x)},${fmt(y)},${fmt(z)}))")
             val refDir = sb.add("IFCDIRECTION((${fmt(cos(angleRad))},${fmt(sin(angleRad))},0.))")
@@ -261,13 +275,16 @@ object IfcExporter {
 
             // Space (IfcSpace) representing the floor area zone
             val spacePlacement = addPlacement(storeyPlacement, 0.0, 0.0, 0.0, 0.0)
-            val spaceShape = addBoxProductShape(project.widthM.toDouble(), project.depthM.toDouble(), lvl.heightM.toDouble())
+            val spaceShape = floorShape(lvl.heightM.toDouble())
             val spaceId = sb.add(
                 "IFCSPACE('${generateIfcGuid("space_${project.id}_${lvl.id}")}',#$ownerHistory,'${esc(project.name)} - ${esc(lvl.name)}'," +
                     "'Ambiente interno',$,#$spacePlacement,#$spaceShape,$,.ELEMENT.,.INTERNAL.,${fmt(storeyElev)})",
             )
             sb.add("IFCRELAGGREGATES('${generateIfcGuid("rel_st_sp_${lvl.id}")}',#$ownerHistory,$,$,#$storeyId,(#$spaceId))")
-            val perimeter = 2.0 * (project.widthM + project.depthM)
+            val perimeter = if (project.outline.size < 3) 2.0 * (project.widthM + project.depthM)
+                else project.outline.indices.sumOf { i ->
+                    project.outline[i].distance(project.outline[(i + 1) % project.outline.size]).toDouble()
+                }
             addQuantitySet(
                 targetElement = spaceId,
                 seed = "sp_${lvl.id}",
@@ -283,7 +300,7 @@ object IfcExporter {
             // Slab (IfcSlab) positioned from Z = -0.15 to Z = 0.0
             val slabThick = 0.15
             val slabPlacement = addPlacement(storeyPlacement, 0.0, 0.0, -slabThick, 0.0)
-            val slabShape = addBoxProductShape(project.widthM.toDouble(), project.depthM.toDouble(), slabThick)
+            val slabShape = floorShape(slabThick)
             val slabId = sb.add(
                 "IFCSLAB('${generateIfcGuid("slab_${project.id}_${lvl.id}")}',#$ownerHistory,'Laje/Piso - ${esc(lvl.name)}'," +
                     "'Acabamento: ${esc(project.floorStyle.labelPt)}',$,#$slabPlacement,#$slabShape,$,.FLOOR.)",

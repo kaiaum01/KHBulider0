@@ -249,8 +249,9 @@ data class RoomProject(
     val checklist: List<ChecklistItem> = emptyList(),
     val budget: BudgetSettings = BudgetSettings(),
     val updatedAtMillis: Long = System.currentTimeMillis(),
+    val outline: List<PlanPoint> = emptyList(),
 ) {
-    val areaSqM: Float get() = widthM * depthM
+    val areaSqM: Float get() = if (outline.size >= 3) outline.outlineArea() else widthM * depthM
 
     fun resolvedLevels(): List<FloorLevel> {
         if (levels.isNotEmpty()) return levels

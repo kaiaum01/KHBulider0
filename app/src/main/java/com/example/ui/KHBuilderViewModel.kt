@@ -17,6 +17,9 @@ import com.example.data.model.PlacedItem
 import com.example.data.model.DrawingMode
 import com.example.data.model.PlanRequest
 import com.example.data.model.PlanLabel
+import com.example.data.model.PlanPoint
+import com.example.data.model.houseProject
+import com.example.data.model.outlineWalls
 import com.example.data.model.ProjectHistory
 import com.example.data.model.RoomProject
 import kotlinx.coroutines.CancellationException
@@ -298,6 +301,19 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         persistCurrentState()
     }
 
+    fun createHouse(name: String, points: List<PlanPoint>) {
+        if (_state.value.isLoading || _state.value.loadFailed || points.size < 3) return
+        val house = points.houseProject("proj_${UUID.randomUUID()}", name)
+        gestureActive = false
+        clearSelections()
+        _state.value = _state.value.copy(
+            projects = listOf(house) + _state.value.projects,
+            activeProjectId = house.id, planTool = PlanTool.WALL, showAllLevels = false,
+            toastMessage = "Planta criada. Desenhe as divisórias e adicione portas e janelas.",
+        )
+        persistCurrentState()
+    }
+
     fun createProjectFromTemplate(
         name: String,
         template: com.example.data.model.PropertyTemplate,
@@ -397,8 +413,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         compassAngleDeg: Float? = null,
     ) {
         updateActiveProject { proj ->
-            val newW = (widthM ?: proj.widthM).coerceIn(2.5f, 18f)
-            val newD = (depthM ?: proj.depthM).coerceIn(2.5f, 18f)
+            val newW = if (proj.outline.isNotEmpty()) proj.widthM else (widthM ?: proj.widthM).coerceIn(2.5f, 18f)
+            val newD = if (proj.outline.isNotEmpty()) proj.depthM else (depthM ?: proj.depthM).coerceIn(2.5f, 18f)
             val newH = (heightM ?: proj.heightM).coerceIn(2.2f, 4.5f)
             val resizedLevels = if (widthM != null || depthM != null) {
                 proj.resolvedLevels().map { lvl ->
@@ -456,7 +472,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             name = "${index}º Andar",
             elevationM = elevation,
             heightM = proj.heightM,
-            walls = defaultPerimeterWalls(newLvlId, proj.widthM, proj.depthM, proj.heightM),
+            walls = if (proj.outline.isEmpty()) defaultPerimeterWalls(newLvlId, proj.widthM, proj.depthM, proj.heightM)
+                else proj.outline.outlineWalls(newLvlId, proj.heightM),
         )
         updateActiveProject { p ->
             p.copy(

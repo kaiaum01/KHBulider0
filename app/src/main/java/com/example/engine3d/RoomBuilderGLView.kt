@@ -216,17 +216,19 @@ private class RoomSceneRenderer(private val assets: AssetManager) : GLSurfaceVie
         GLES20.glClearColor(rig.bgR, rig.bgG, rig.bgB, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
-        val floorKey = "${project.widthM}_${project.depthM}_${project.floorStyle.tileSizeM}"
+        val floorKey = "${project.widthM}_${project.depthM}_${project.floorStyle.tileSizeM}_${project.outline.hashCode()}"
         if (floorKey != cachedFloorKey) {
             cachedFloorKey = floorKey
-            floorSlab = GeometryBuilder.createBox(
+            floorSlab = if (project.outline.size >= 3) {
+                GeometryBuilder.createFloor(project.outline, project.floorStyle.tileSizeM)
+            } else GeometryBuilder.createBox(
                 project.widthM + 0.28f,
                 0.14f,
                 project.depthM + 0.28f,
                 yBase = -0.14f,
                 tileSizeM = project.floorStyle.tileSizeM,
             )
-            roomGrid = GeometryBuilder.createGrid(project.widthM, project.depthM, 0.5f, y = 0.005f)
+            roomGrid = if (project.outline.isEmpty()) GeometryBuilder.createGrid(project.widthM, project.depthM, 0.5f, y = 0.005f) else null
         }
 
         val levelsToDraw = if (showAllLevels) {

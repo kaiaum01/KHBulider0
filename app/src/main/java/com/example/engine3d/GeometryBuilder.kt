@@ -1,5 +1,7 @@
 package com.example.engine3d
 
+import com.example.data.model.PlanPoint
+
 import java.nio.FloatBuffer
 import kotlin.math.PI
 import kotlin.math.cos
@@ -18,6 +20,49 @@ class LineBuffers(
 )
 
 object GeometryBuilder {
+
+    // Horizontal strips between consecutive corner heights. Pair intersections
+    // left-to-right so a concave outline can have several spans in one strip.
+    fun createFloor(points: List<PlanPoint>, tile: Float): SimpleMeshBuffers {
+        val positions = ArrayList<Float>()
+        val normals = ArrayList<Float>()
+        val uv = ArrayList<Float>()
+        fun vertex(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float) {
+            positions.add(x); positions.add(y); positions.add(z)
+            normals.add(nx); normals.add(ny); normals.add(nz)
+            uv.add((if (ny != 0f) x else x * nz - z * nx) / tile)
+            uv.add((if (ny != 0f) z else y) / tile)
+        }
+        val edges = points.zipWithNext() + (points.last() to points.first())
+        for ((top, bottom) in points.map { it.z }.distinct().sorted().zipWithNext()) {
+            val mid = (top + bottom) / 2
+            val spans = edges.filter { (a,b) -> (a.z < mid) != (b.z < mid) }.map { (a,b) ->
+                fun at(z: Float) = a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z)
+                at(top) to at(bottom)
+            }.sortedBy { it.first + it.second }
+            for (i in 0 until spans.lastIndex step 2) {
+                val (a,b) = spans[i]
+                val (d,c) = spans[i+1]
+                val face = listOf(a to top, b to bottom, c to bottom, a to top, c to bottom, d to top)
+                for ((x,z) in face) vertex(x, 0f, z, 0f, 1f, 0f)
+                for ((x,z) in face.asReversed()) vertex(x, -0.14f, z, 0f, -1f, 0f)
+            }
+        }
+        val clockwise = edges.sumOf { (a,b) -> (a.x * b.z - b.x * a.z).toDouble() } > 0
+        for (edge in edges) {
+            val a = if (clockwise) edge.first else edge.second
+            val b = if (clockwise) edge.second else edge.first
+            val len = a.distance(b).coerceAtLeast(0.0001f)
+            fun side(p: PlanPoint, y: Float) = vertex(p.x, y, p.z, (b.z-a.z)/len, 0f, (a.x-b.x)/len)
+            side(a, 0f); side(b, 0f); side(b, -0.14f)
+            side(a, 0f); side(b, -0.14f); side(a, -0.14f)
+        }
+        fun buffer(values: List<Float>) = ObjMtlLoader.allocateFloatBuffer(values.size).apply {
+            put(values.toFloatArray())
+            position(0)
+        }
+        return SimpleMeshBuffers(positions.size / 3, buffer(positions), buffer(normals), buffer(uv))
+    }
 
     fun createBox(
         w: Float,

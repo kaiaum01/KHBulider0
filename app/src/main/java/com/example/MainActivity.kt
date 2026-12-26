@@ -709,6 +709,7 @@ private fun KhAuthenticatedShell(
                                 onAddWall = builderVm::addWall,
                                 onAddRoomBox = builderVm::addRoomBox,
                                 onDrawPlan = builderVm::drawPlan,
+                                onCreateHouse = builderVm::createHouse,
                                 onCreateFromTemplate = { name, tpl -> builderVm.createProjectFromTemplate(name, tpl) },
                                 onUpdateWall = { wallId, thick, height, persist ->
                                     builderVm.updateWallDimensions(wallId, thick, height, persist = persist, recordHistory = persist)
