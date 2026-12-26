@@ -61,11 +61,12 @@ public partial class Studio {
                 return;
             }
             if(!File.Exists(apk))throw new Exception("Extraia o ZIP inteiro. Deixe KH-Engenharia.apk na mesma pasta do editor.");
-            var choose=new Window{Owner=win,Title="KH Engenharia • App completo",Width=420,Height=234,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize};
+            var choose=DarkDialog("App completo",440,248);
             var panel=new StackPanel{Margin=new Thickness(18)};
-            var combo=new ComboBox{ItemsSource=devices,SelectedIndex=0,Padding=new Thickness(6),Margin=new Thickness(0,14,0,14)};
-            var ok=new Button{Content="Instalar ou atualizar e abrir",Padding=new Thickness(8)};
-            panel.Children.Add(new TextBlock{Text="Escolha o emulador Android. Para o login Google, use uma imagem com Google Play.",TextWrapping=TextWrapping.Wrap});
+            var combo=new ComboBox{ItemsSource=devices,SelectedIndex=0,Padding=new Thickness(8,6,8,6),Margin=new Thickness(0,14,0,14),Background=ColorOf("#D8DDD6"),Foreground=ColorOf("#141815")};
+            var ok=DialogBtn("Instalar ou atualizar e abrir",true);
+            ok.HorizontalAlignment=HorizontalAlignment.Right;
+            panel.Children.Add(new TextBlock{Text="Escolha o emulador Android. Para o login Google, use uma imagem com Google Play.",Foreground=ColorOf("#AAB5AC"),TextWrapping=TextWrapping.Wrap});
             panel.Children.Add(combo);panel.Children.Add(ok);choose.Content=panel;
             ok.Click+=delegate{choose.DialogResult=true;};
             if(choose.ShowDialog()!=true)return;

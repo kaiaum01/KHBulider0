@@ -1,36 +1,135 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 public partial class Studio {
-    static void Assert(bool ok){if(!ok)throw new Exception("Falha na verificação do editor.");}
-    void Check(){
-        var p=new Plan();
-        foreach(var pt in new[]{new Point(1,2),new Point(7,2),new Point(7,4),new Point(4,4),new Point(4,7),new Point(1,7)})p.outline.Add(XY.From(pt));
-        Assert(p.Valid()&&p.Area()==21);
+    static void Assert(bool ok, string msg) {
+        if (!ok) throw new Exception("Falha na verificação: " + msg);
+    }
+
+    void Check() {
+        // 1. Embedded resources (XAML + metallic KH logo)
+        using (Stream logoStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("kh_logo.png")) {
+            Assert(logoStream != null, "Recurso kh_logo.png ausente.");
+        }
+
+        // 2. L-shape outline & area validation
+        var p = new Plan();
+        foreach (Point pt in new[] { new Point(1, 2), new Point(7, 2), new Point(7, 4), new Point(4, 4), new Point(4, 7), new Point(1, 7) }) {
+            p.outline.Add(XY.From(pt));
+        }
+        Assert(p.Valid() && Math.Abs(p.Area() - 21.0) < 0.001, "Área do contorno em L incorreta.");
         p.Close();
-        var wall=p.Floor().walls[0];
-        p.Floor().openings.Add(new Opening{id="door",type="DOOR",wallId=wall.id,t=.5,widthM=.9,heightM=2.1});
-        var copy=Plan.Import(p.Backup());
-        Assert(copy.Area()==21 && copy.P(0).X==-3 && copy.Floor().openings.Count==1);
-        Reset(copy,true);
-        var old=plan.Json();
-        plan.Move(0,new Point(-4,-2.5));Commit(old);History(undo,redo);
-        Assert(plan.Area()==21);
-        var root=(FrameworkElement)win.Content;
-        root.Measure(new Size(1240,800));root.Arrange(new Rect(0,0,1240,800));root.UpdateLayout();
-        Assert(ActualWidth>400 && ActualHeight>300);
-        Fit();BuildScene();Assert(scene.Children.Count==1);
-        var output=Environment.GetEnvironmentVariable("KH_PREVIEW_DIR");
-        if(!String.IsNullOrEmpty(output)){
-            var bitmap=new RenderTargetBitmap(1240,800,96,96,PixelFormats.Pbgra32);
+
+        // 3. Openings, labels, Android extra fields round-trip
+        Wall wall = p.Floor().walls[0];
+        p.Floor().openings.Add(Opening.Create(wall.id, "DOOR", 0.5));
+        p.Floor().labels.Add(new PlanLabel { id = "lbl_1", text = "Sala", x = 3, z = 3 });
+        p.Floor().items.Add(new PlacedItem { instanceId = "it_1", modelId = "sofa_01", x = 2.5, z = 2.5 });
+        p.clientName = "Cliente Teste";
+        p.notes = "Observação teste";
+        p.checklist.Add(new ChecklistEntry { id = "c1", text = "Revisar cotas", done = true });
+        p.extraFields["customAndroidFlag"] = true;
+
+        Plan copy = Plan.Import(p.Backup());
+        Assert(Math.Abs(copy.Area() - 21.0) < 0.001, "Área após Backup/Import diverge.");
+        Assert(Math.Abs(copy.P(0).X - (-3.0)) < 0.01, "Centralização X incorreta.");
+        Assert(copy.Floor().openings.Count == 1, "Abertura perdida no round-trip.");
+        Assert(copy.Floor().labels.Count == 1, "Rótulo perdido no round-trip.");
+        Assert(copy.Floor().items.Count == 1, "Item Android perdido no round-trip.");
+        Assert(copy.checklist.Count == 1 && copy.checklist[0].done, "Checklist perdido no round-trip.");
+        Assert(copy.clientName == "Cliente Teste", "Cliente perdido no round-trip.");
+        Assert(copy.extraFields.ContainsKey("customAndroidFlag"), "Campos extras não preservados.");
+
+        // 4. Multi-level + SketchUp exact room/wall/parallel drafting
+        copy.AddLevel("1º Andar");
+        Assert(copy.levels.Count == 2, "Falha ao adicionar pavimento.");
+        copy.AddRectRoom(0, 0, 2.0, 2.0, 0.14, 2.7, true, "Suíte");
+        copy.AddExactWall(-1.0, -1.0, 1.5, 0.0, 0.14, 2.7, false);
+        Wall wRef = copy.Floor().walls[0];
+        copy.AddParallelWall(wRef, 1.0, 0.14, 2.7, false);
+        Assert(copy.Floor().labels.Count == 1, "Rótulo do cômodo exato não criado.");
+
+        // 5. All 5 Android-matching property templates
+        foreach (PropertyTemplate tpl in Templates.All) {
+            Plan tp = Templates.Build(tpl.code);
+            Assert(tp.Valid(), "Template inválido: " + tpl.code);
+            tp.ValidateOpenings();
+            Assert(tp.Floor().walls.Count >= 4, "Template sem paredes: " + tpl.code);
+            Plan reimported = Plan.Import(tp.Backup());
+            Assert(Math.Abs(reimported.Area() - tp.Area()) < 0.05, "Template round-trip falhou: " + tpl.code);
+        }
+
+        // 6. Takeoff & BDI calculation
+        TakeoffResult to = Takeoff.Calculate(copy, 15.0);
+        Assert(to.levelCount == 2 && to.floorAreaSqM > 40.0 && to.grandTotal > to.baseTotal, "Cálculo de orçamento/BDI inválido.");
+        string txtRep = Takeoff.BuildTextReport(copy, settings, to);
+        string csvRep = Takeoff.BuildCsvReport(copy, settings, to);
+        Assert(txtRep.Contains("KH ENGENHARIA") && csvRep.Contains("TOTAL ESTIMADO"), "Relatórios TXT/CSV incompletos.");
+
+        // 7. IFC4 STEP generation & inspection
+        IfcExportResult ifcRes;
+        string ifcContent = IfcEngine.BuildIfcContent(copy, settings, "check.ifc", out ifcRes);
+        Assert(ifcContent.Contains("FILE_SCHEMA(('IFC4'))") && ifcRes.storeyCount == 2 && ifcRes.wallCount > 4, "Exportação IFC4 inválida.");
+        IfcInspection insp = IfcEngine.InspectText(ifcContent, new IfcInspection());
+        Assert(insp.schema == "IFC4" && insp.storeys == 2 && insp.walls == ifcRes.wallCount, "Inspetor IFC4 divergiu.");
+
+        // 8. Settings round-trip using temp file
+        string tmpSet = Path.Combine(Path.GetTempPath(), "kh_set_" + Guid.NewGuid().ToString("N") + ".json");
+        try {
+            var s1 = new DesktopSettings { fullName = "Eng. Teste", defaultBdiPercent = 22.5, defaultIfcSchema = "IFC2X3" };
+            s1.SaveTo(tmpSet);
+            DesktopSettings s2 = DesktopSettings.LoadFrom(tmpSet);
+            Assert(s2.fullName == "Eng. Teste" && Math.Abs(s2.defaultBdiPercent - 22.5) < 0.001 && s2.defaultIfcSchema == "IFC2X3", "Persistência de configurações falhou.");
+        } finally {
+            if (File.Exists(tmpSet)) File.Delete(tmpSet);
+        }
+
+        // 9. UI layout, History Undo/Redo, and 3D scene rendering (all lighting presets & multi-level)
+        Reset(copy, true);
+        string old = plan.Json();
+        plan.Move(0, new Point(-4, -2.5));
+        Commit(old, "Mover canto");
+        StepUndo();
+        Assert(Math.Abs(plan.Area() - 21.0) < 0.05, "Undo não restaurou área.");
+
+        var root = (FrameworkElement)win.Content;
+        root.Measure(new Size(1360, 840));
+        root.Arrange(new Rect(0, 0, 1360, 840));
+        root.UpdateLayout();
+        Assert(ActualWidth > 400 && ActualHeight > 300, "Área útil da tela insuficiente.");
+
+        Fit();
+        Get<CheckBox>("ShowAllLevels").IsChecked = true;
+        for (int li = 0; li < Styles.Lights.Length; li++) {
+            lightBox.SelectedIndex = li;
+            BuildScene();
+            Assert(scene.Children.Count == 1, "Cena 3D falhou no preset " + Styles.Lights[li].code);
+        }
+
+        // 10. Android SavedAppState backup import compatibility
+        Plan tpl2 = Templates.Build("STUDIO_LOFT");
+        tpl2.id = "p2";
+        string stateJson = "{\"activeProjectId\":\"p2\",\"projects\":[" + p.Backup() + "," + tpl2.Backup() + "]}";
+        Assert(Plan.PeekStateProjects(stateJson).Count == 2, "PeekStateProjects falhou.");
+        Plan importedFromState = Plan.Import(stateJson);
+        Assert(importedFromState.Floor().walls.Count >= 4, "Import de SavedAppState falhou.");
+
+        string output = Environment.GetEnvironmentVariable("KH_PREVIEW_DIR");
+        if (!string.IsNullOrEmpty(output)) {
+            var bitmap = new RenderTargetBitmap(1360, 840, 96, 96, PixelFormats.Pbgra32);
             root.UpdateLayout();
             bitmap.Render(root);
-            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));
-            using(var s=File.Create(Path.Combine(output,"studio.png")))png.Save(s);
-            File.WriteAllText(Path.Combine(output,"sample.json"),plan.Backup());
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream s = File.Create(Path.Combine(output, "studio.png"))) png.Save(s);
+            File.WriteAllText(Path.Combine(output, "sample.json"), plan.Backup());
+            File.WriteAllText(Path.Combine(output, "sample.ifc"), ifcContent);
         }
     }
 }

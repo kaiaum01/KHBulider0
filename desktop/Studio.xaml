@@ -1,69 +1,277 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- Title="KH Engenharia • Estúdio de plantas" Width="1240" Height="800" MinWidth="940" MinHeight="590" WindowStartupLocation="CenterScreen"
- FontFamily="Segoe UI" Background="#F5F7F8" Foreground="#19313D" UseLayoutRounding="True">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KH Engenharia • Estúdio BIM 2D/3D"
+        Width="1360" Height="840" MinWidth="1020" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" Background="#0B0C0C" Foreground="#F0F1ED"
+        UseLayoutRounding="True">
  <Window.Resources>
+  <SolidColorBrush x:Key="KhBg" Color="#0B0C0C"/>
+  <SolidColorBrush x:Key="KhSurface" Color="#121613"/>
+  <SolidColorBrush x:Key="KhElevated" Color="#151B17"/>
+  <SolidColorBrush x:Key="KhHighest" Color="#1C241E"/>
+  <SolidColorBrush x:Key="KhBorder" Color="#303A32"/>
+  <SolidColorBrush x:Key="KhBorderStrong" Color="#465246"/>
+  <SolidColorBrush x:Key="KhText" Color="#F0F1ED"/>
+  <SolidColorBrush x:Key="KhText2" Color="#AAB5AC"/>
+  <SolidColorBrush x:Key="KhMuted" Color="#8F9991"/>
+  <SolidColorBrush x:Key="KhSilver" Color="#D8DDD6"/>
+  <SolidColorBrush x:Key="KhSilverInk" Color="#141815"/>
+  <SolidColorBrush x:Key="KhSage" Color="#C0D0B8"/>
+  <SolidColorBrush x:Key="KhSageBox" Color="#1F2B21"/>
+  <SolidColorBrush x:Key="KhWarn" Color="#E0B06A"/>
+  <SolidColorBrush x:Key="KhDanger" Color="#E08675"/>
+
   <Style TargetType="Button">
-   <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="13,9"/>
-   <Setter Property="Foreground" Value="#1B3443"/><Setter Property="Background" Value="#EDF3F5"/><Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border Name="Shell" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-    </Border><ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Opacity" Value=".74"/></Trigger>
-     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value=".42"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Margin" Value="2"/>
+   <Setter Property="Padding" Value="10,6"/>
+   <Setter Property="Foreground" Value="#F0F1ED"/>
+   <Setter Property="Background" Value="#1C241E"/>
+   <Setter Property="BorderBrush" Value="#303A32"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Name="Shell" Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="6" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Shell" Property="BorderBrush" Value="#465246"/>
+        <Setter TargetName="Shell" Property="Opacity" Value="0.88"/>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True">
+        <Setter TargetName="Shell" Property="Opacity" Value="0.72"/>
+       </Trigger>
+       <Trigger Property="IsEnabled" Value="False">
+        <Setter TargetName="Shell" Property="Opacity" Value="0.38"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
-  <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="#0E120F"/>
+   <Setter Property="Foreground" Value="#F0F1ED"/>
+   <Setter Property="CaretBrush" Value="#C0D0B8"/>
+   <Setter Property="SelectionBrush" Value="#465246"/>
+   <Setter Property="BorderBrush" Value="#303A32"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="7,5"/>
+   <Setter Property="FontSize" Value="12"/>
+  </Style>
+
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="#AAB5AC"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Margin" Value="2,3"/>
+   <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+
+  <Style TargetType="ComboBoxItem">
+   <Setter Property="Background" Value="#151B17"/>
+   <Setter Property="Foreground" Value="#F0F1ED"/>
+   <Setter Property="Padding" Value="8,5"/>
+   <Style.Triggers>
+    <Trigger Property="IsHighlighted" Value="True">
+     <Setter Property="Background" Value="#1F2B21"/>
+     <Setter Property="Foreground" Value="#D8DDD6"/>
+    </Trigger>
+    <Trigger Property="IsSelected" Value="True">
+     <Setter Property="Background" Value="#2A382C"/>
+     <Setter Property="Foreground" Value="#F0F1ED"/>
+    </Trigger>
+   </Style.Triggers>
+  </Style>
+
+  <Style TargetType="ComboBox">
+   <Setter Property="Background" Value="#D8DDD6"/>
+   <Setter Property="Foreground" Value="#141815"/>
+   <Setter Property="BorderBrush" Value="#465246"/>
+   <Setter Property="Padding" Value="6,4"/>
+   <Setter Property="FontSize" Value="12"/>
+  </Style>
+
+  <Style TargetType="Separator">
+   <Setter Property="Background" Value="#303A32"/>
+   <Setter Property="Margin" Value="0,8"/>
+   <Setter Property="Height" Value="1"/>
+  </Style>
+
+  <Style TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
  </Window.Resources>
- <DockPanel>
-  <Border DockPanel.Dock="Top" Background="#112D39" Padding="20,12">
+
+ <DockPanel Background="#0B0C0C">
+  <!-- TOP HEADER BAR -->
+  <Border DockPanel.Dock="Top" Background="#121613" BorderBrush="#303A32" BorderThickness="0,0,0,1" Padding="14,9">
    <DockPanel>
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-     <Button Name="Android" Content="App completo" Background="#F7CA86"/><Button Name="New" Content="Nova planta"/><Button Name="Open" Content="Abrir"/><Button Name="Save" Content="Salvar JSON"/>
-     <Button Name="Export" Content="Exportar PNG" Background="#93E3CA"/>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button Name="Templates" Content="Modelos" ToolTip="Criar a partir de um modelo pronto"/>
+     <Button Name="Exact" Content="Medidas" ToolTip="Desenhar cômodo, parede ou paralela por medidas exatas"/>
+     <Button Name="History" Content="Histórico" ToolTip="Linha do tempo de edições"/>
+     <Button Name="Ifc" Content="BIM / IFC4" ToolTip="Exportar ou inspecionar arquivo IFC4"/>
+     <Button Name="Budget" Content="Orçamento" ToolTip="Quantitativo de materiais e BDI"/>
+     <Button Name="Settings" Content="Config." ToolTip="Preferências e dados do engenheiro"/>
+     <Border Width="1" Background="#303A32" Margin="6,3"/>
+     <Button Name="Android" Content="App completo" Background="#312614" BorderBrush="#E0B06A" Foreground="#E0B06A"/>
+     <Button Name="New" Content="Nova"/>
+     <Button Name="Open" Content="Abrir"/>
+     <Button Name="Save" Content="Salvar" Background="#1F2B21" BorderBrush="#465246" Foreground="#C0D0B8"/>
+     <Button Name="Export" Content="PNG" Background="#D8DDD6" BorderBrush="#D8DDD6" Foreground="#141815"/>
     </StackPanel>
-    <StackPanel Orientation="Horizontal">
-     <TextBlock Text="KH" FontSize="26" FontWeight="Bold" Foreground="#93E3CA"/>
-     <TextBlock Text="ENGENHARIA" FontSize="15" FontWeight="Bold" Margin="8,0,20,0" Foreground="White"/>
-     <TextBlock Text="Estúdio de plantas" Foreground="#B8CCD3" FontSize="14"/>
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Width="34" Height="34" CornerRadius="7" Background="#1A1C1D" BorderBrush="#465246" BorderThickness="1" Margin="0,0,10,0" ClipToBounds="True">
+      <Image Name="LogoImg" Stretch="UniformToFill"/>
+     </Border>
+     <StackPanel VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="KH" FontSize="15" FontWeight="Bold" Foreground="#F0F1ED"/>
+       <TextBlock Text=" ENGENHARIA" FontSize="13" FontWeight="SemiBold" Foreground="#AAB5AC"/>
+       <Border Background="#1F2B21" BorderBrush="#303A32" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="8,0,0,0">
+        <TextBlock Text="PC v2.5.0" FontSize="10" FontWeight="SemiBold" Foreground="#C0D0B8"/>
+       </Border>
+      </StackPanel>
+      <TextBlock Text="Estúdio BIM 2D/3D · CREA-PR PR-232385/D" FontSize="10" Foreground="#8F9991"/>
+     </StackPanel>
     </StackPanel>
    </DockPanel>
   </Border>
-  <Border DockPanel.Dock="Bottom" Background="#183745" Padding="16,9">
-   <DockPanel><TextBlock Name="ScaleInfo" DockPanel.Dock="Right" Foreground="#9FDACA"/>
-   <TextBlock Name="Hint" Foreground="White" TextTrimming="CharacterEllipsis"/></DockPanel>
-  </Border>
-  <Border DockPanel.Dock="Left" Background="White" Width="212" Padding="15,18" BorderThickness="0,0,1,0" BorderBrush="#DAE5E7">
-   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
-    <TextBlock Text="PROJETO" Foreground="#52717E" FontWeight="Bold" FontSize="11" Margin="4,0,0,8"/>
-    <TextBox Name="TitleBox" Padding="7" Text="Minha casa" MaxLength="60" FontSize="15" BorderBrush="#C6D5DA"/>
-    <TextBlock Name="Area" FontSize="28" FontWeight="SemiBold" Margin="3,15,0,0" Foreground="#086C62"/>
-    <TextBlock Name="Stats" Margin="4,4,0,16" TextWrapping="Wrap"/>
-    <Separator/>
-    <TextBlock Text="DESENHO" Margin="4,12,0,8" Foreground="#52717E" FontWeight="Bold" FontSize="11"/>
-    <StackPanel Name="Tools"/>
-    <CheckBox Name="Snap" IsChecked="True" Margin="4,14,0,8" Content="Grade de 25 cm"/>
-    <CheckBox Name="Dims" IsChecked="True" Margin="4,5,0,8" Content="Exibir cotas"/>
-    <TextBlock Text="Altura das paredes (m)" Margin="4,10,0,5"/>
-    <ComboBox Name="HeightBox" Padding="5"/>
-    <TextBlock Text="Roda para ampliar • botão direito para mover a planta." Margin="4,20,3,0" TextWrapping="Wrap" Foreground="#587581"/>
-   </StackPanel></ScrollViewer>
-  </Border>
-  <Border DockPanel.Dock="Top" Background="White" Padding="10,8">
+
+  <!-- BOTTOM STATUS & VCB BAR -->
+  <Border DockPanel.Dock="Bottom" Background="#121613" BorderBrush="#303A32" BorderThickness="0,1,0,0" Padding="14,7">
    <DockPanel>
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-     <Button Name="Fit" Content="Enquadrar"/><Button Name="View2" Content="Planta 2D"/><Button Name="View3" Content="Ver 3D"/>
+    <Border DockPanel.Dock="Right" Background="#0E120F" BorderBrush="#303A32" BorderThickness="1" CornerRadius="5" Padding="10,2">
+     <TextBlock Name="ScaleInfo" FontFamily="Consolas" FontSize="12" Foreground="#C0D0B8" Text="X 0,00 m  Z 0,00 m"/>
+    </Border>
+    <TextBlock Name="Hint" Foreground="#AAB5AC" FontSize="12" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Border>
+
+  <!-- LEFT TOOL RAIL -->
+  <Border DockPanel.Dock="Left" Background="#121613" Width="212" Padding="12,12" BorderThickness="0,0,1,0" BorderBrush="#303A32">
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel>
+     <TextBlock Text="PROJETO" Foreground="#8F9991" FontWeight="Bold" FontSize="10" Margin="2,0,0,5"/>
+     <TextBox Name="TitleBox" Text="Minha casa" MaxLength="60" FontSize="13" FontWeight="SemiBold"/>
+     <Border Background="#151B17" BorderBrush="#303A32" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,10,0,0">
+      <StackPanel>
+       <TextBlock Name="Area" FontSize="24" FontWeight="Bold" Foreground="#C0D0B8" Text="— m²"/>
+       <TextBlock Name="Stats" FontSize="11" Foreground="#AAB5AC" Margin="0,2,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+     </Border>
+
+     <Separator/>
+     <TextBlock Text="FERRAMENTAS" Margin="2,0,0,6" Foreground="#8F9991" FontWeight="Bold" FontSize="10"/>
+     <StackPanel Name="Tools"/>
+
+     <Separator/>
+     <TextBlock Text="PRECISÃO" Margin="2,0,0,4" Foreground="#8F9991" FontWeight="Bold" FontSize="10"/>
+     <CheckBox Name="Snap" IsChecked="True" Content="Grade de 25 cm"/>
+     <CheckBox Name="Inference" IsChecked="True" Content="Eixos e alinhamento"/>
+     <CheckBox Name="Dims" IsChecked="True" Content="Exibir cotas"/>
+
+     <TextBlock Text="Unidade das cotas" FontSize="11" Foreground="#8F9991" Margin="2,8,0,3"/>
+     <ComboBox Name="UnitBox"/>
+
+     <TextBlock Text="Altura padrão (m)" FontSize="11" Foreground="#8F9991" Margin="2,8,0,3"/>
+     <ComboBox Name="HeightBox"/>
+
+     <TextBlock Text="Roda: zoom · Botão dir.: mover · Esc: cancelar · Del: remover selecionado." Margin="2,14,2,0" FontSize="10" TextWrapping="Wrap" Foreground="#8F9991"/>
     </StackPanel>
-    <StackPanel Orientation="Horizontal">
-     <Button Name="Undo" Content="↶  Desfazer"/><Button Name="Redo" Content="↷  Refazer"/>
-     <Button Name="Finish" Content="Fechar contorno" Foreground="White" Background="#087569"/>
+   </ScrollViewer>
+  </Border>
+
+  <!-- RIGHT INSPECTOR PANEL -->
+  <Border Name="InspectorBorder" DockPanel.Dock="Right" Background="#121613" Width="252" Padding="12,12" BorderThickness="1,0,0,0" BorderBrush="#303A32">
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel>
+     <TextBlock Text="INSPETOR" Foreground="#8F9991" FontWeight="Bold" FontSize="10" Margin="2,0,0,6"/>
+     <Border Background="#151B17" BorderBrush="#303A32" BorderThickness="1" CornerRadius="8" Padding="10,8">
+      <StackPanel Name="SelectionPanel">
+       <TextBlock Name="SelectionTitle" Text="Nada selecionado" FontSize="12" FontWeight="SemiBold" Foreground="#F0F1ED"/>
+       <TextBlock Name="SelectionBody" Text="Clique em uma parede, vão, cota ou rótulo para editar suas medidas." FontSize="11" Foreground="#8F9991" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      </StackPanel>
+     </Border>
+
+     <Separator/>
+     <TextBlock Text="ACABAMENTOS" Foreground="#8F9991" FontWeight="Bold" FontSize="10" Margin="2,0,0,6"/>
+     <TextBlock Text="Piso" FontSize="11" Foreground="#AAB5AC" Margin="2,0,0,3"/>
+     <ComboBox Name="FloorStyleBox"/>
+     <TextBlock Text="Paredes" FontSize="11" Foreground="#AAB5AC" Margin="2,8,0,3"/>
+     <ComboBox Name="WallStyleBox"/>
+
+     <TextBlock Text="Norte solar (°)" FontSize="11" Foreground="#AAB5AC" Margin="2,10,0,2"/>
+     <DockPanel>
+      <TextBlock Name="CompassValue" DockPanel.Dock="Right" Text="0°" FontFamily="Consolas" FontSize="11" Foreground="#C0D0B8" Margin="8,0,0,0"/>
+      <Slider Name="CompassSlider" Minimum="0" Maximum="359" TickFrequency="15" IsSnapToTickEnabled="False"/>
+     </DockPanel>
+
+     <Separator/>
+     <TextBlock Text="RESUMO E ORÇAMENTO" Foreground="#8F9991" FontWeight="Bold" FontSize="10" Margin="2,0,0,6"/>
+     <Border Background="#151B17" BorderBrush="#303A32" BorderThickness="1" CornerRadius="8" Padding="10,8">
+      <StackPanel>
+       <TextBlock Name="BudgetQuickTotal" Text="R$ —" FontSize="18" FontWeight="Bold" Foreground="#8FC49E"/>
+       <TextBlock Name="BudgetQuickMeta" Text="Sem dados ainda." FontSize="11" Foreground="#AAB5AC" TextWrapping="Wrap" Margin="0,3,0,0"/>
+       <TextBlock Name="AndroidItemsNote" FontSize="10" Foreground="#9AB9C9" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+      </StackPanel>
+     </Border>
+
+     <Separator/>
+     <TextBlock Text="DADOS DO CLIENTE" Foreground="#8F9991" FontWeight="Bold" FontSize="10" Margin="2,0,0,5"/>
+     <TextBlock Text="Cliente" FontSize="11" Foreground="#AAB5AC" Margin="2,0,0,2"/>
+     <TextBox Name="ClientBox" MaxLength="80"/>
+     <TextBlock Text="Notas / Observações" FontSize="11" Foreground="#AAB5AC" Margin="2,8,0,2"/>
+     <TextBox Name="NotesBox" AcceptsReturn="True" TextWrapping="Wrap" Height="64" VerticalScrollBarVisibility="Auto"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Border>
+
+  <!-- SUB-TOOLBAR: HISTORY + LEVELS + VIEWPORT -->
+  <Border DockPanel.Dock="Top" Background="#151B17" BorderBrush="#303A32" BorderThickness="0,0,0,1" Padding="10,6">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="Luz:" FontSize="11" Foreground="#8F9991" Margin="4,0,4,0"/>
+     <ComboBox Name="LightBox" Width="92" Margin="0,0,6,0"/>
+     <Button Name="Fit" Content="Enquadrar"/>
+     <Button Name="View2" Content="Planta 2D"/>
+     <Button Name="View3" Content="Ver 3D"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Button Name="Undo" Content="↶ Desfazer"/>
+     <Button Name="Redo" Content="↷ Refazer"/>
+     <Button Name="Finish" Content="Fechar contorno" Background="#D8DDD6" BorderBrush="#D8DDD6" Foreground="#141815"/>
+     <Border Width="1" Background="#303A32" Margin="8,3"/>
+     <StackPanel Name="LevelStrip" Orientation="Horizontal" VerticalAlignment="Center"/>
+     <Button Name="AddLevel" Content="+ Andar" ToolTip="Adicionar pavimento"/>
+     <CheckBox Name="ShowAllLevels" Content="Ver todos (3D)" Margin="8,0,0,0" VerticalAlignment="Center"/>
     </StackPanel>
    </DockPanel>
   </Border>
-  <Grid Name="Stage" Background="#F6F9FA" ClipToBounds="True">
+
+  <!-- CENTER STAGE -->
+  <Grid Name="Stage" Background="#0B0C0C" ClipToBounds="True">
    <Viewport3D Name="Scene" Visibility="Collapsed"/>
-   <TextBlock Name="Tip" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#526D78" FontSize="17" FontWeight="SemiBold" Text="Clique na grade para marcar o primeiro canto"/>
+   <Border Name="TipBox" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+           Background="#CC151B17" BorderBrush="#303A32" BorderThickness="1" CornerRadius="10" Padding="20,12">
+    <StackPanel>
+     <TextBlock Name="Tip" HorizontalAlignment="Center" Foreground="#F0F1ED" FontSize="15" FontWeight="SemiBold"
+                Text="Clique na grade para marcar o primeiro canto"/>
+     <TextBlock HorizontalAlignment="Center" Foreground="#8F9991" FontSize="12" Margin="0,4,0,0"
+                Text="Ou use Modelos para começar com uma planta pronta"/>
+    </StackPanel>
+   </Border>
   </Grid>
  </DockPanel>
 </Window>
