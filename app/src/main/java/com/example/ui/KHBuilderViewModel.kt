@@ -14,11 +14,17 @@ import com.example.data.model.FloorStyle
 import com.example.data.model.LightingPreset
 import com.example.data.model.OpeningType
 import com.example.data.model.PlacedItem
+import com.example.data.model.DrawingMode
+import com.example.data.model.PlanRequest
 import com.example.data.model.PlanLabel
+import com.example.data.model.ProjectHistory
 import com.example.data.model.RoomProject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.example.data.model.SavedAppState
 import com.example.data.model.WallOpening
-import com.example.data.model.WallSegment
+import com.example.data.model.openingError
 import com.example.data.model.WallStyle
 import com.example.data.model.defaultPerimeterWalls
 import com.example.engine3d.LoadedModelData
@@ -68,10 +74,16 @@ data class KHBuilderUiState(
     val loadingModelIds: Set<String> = emptySet(),
     val snapToGrid: Boolean = true,
     val favoritesOnlyInCatalog: Boolean = false,
-    val canUndo: Boolean = false,
-    val canRedo: Boolean = false,
+    val histories: Map<String, ProjectHistory> = emptyMap(),
+    val saving: Boolean = false,
+    val saveFailed: Boolean = false,
+    val loadFailed: Boolean = false,
     val toastMessage: String? = null,
 ) {
+    val history: ProjectHistory get() = histories[activeProjectId] ?: ProjectHistory()
+    val canUndo get() = history.past.isNotEmpty()
+    val canRedo get() = history.future.isNotEmpty()
+
     val activeProject: RoomProject?
         get() = projects.firstOrNull { it.id == activeProjectId } ?: projects.firstOrNull()
 
@@ -111,15 +123,25 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
     private val _state = MutableStateFlow(KHBuilderUiState())
     val state: StateFlow<KHBuilderUiState> = _state.asStateFlow()
 
-    private val undoStack = ArrayDeque<RoomProject>()
-    private val redoStack = ArrayDeque<RoomProject>()
-    private val maxHistory = 30
+    private var gestureActive = false
+    private var pendingSave: Job? = null
+    private var generation = 0L
 
-    init {
+    init { loadProjects() }
+
+    fun loadProjects() {
+        _state.value = _state.value.copy(loadFailed = false, isLoading = true)
         viewModelScope.launch {
             val items = catalogRepo.getAllItems()
             val cats = catalogRepo.getCategories(items)
-            val saved = projectRepo.loadState()
+            val (saved, recovered) = try {
+                projectRepo.loadState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(isLoading = false, loadFailed = true)
+                return@launch
+            }
             val activeId = saved.activeProjectId
                 ?.takeIf { id -> saved.projects.any { it.id == id } }
                 ?: saved.projects.firstOrNull()?.id
@@ -130,6 +152,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
                 categories = cats,
                 favorites = saved.favorites,
                 projects = saved.projects,
+                histories = saved.histories,
+                toastMessage = if (recovered) "Projetos recuperados da cópia local." else null,
                 activeProjectId = activeId,
             )
 
@@ -220,7 +244,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun selectProject(projectId: String) {
         val proj = _state.value.projects.firstOrNull { it.id == projectId } ?: return
-        clearHistory()
+        gestureActive = false
         _state.value = _state.value.copy(
             activeProjectId = projectId,
             selectedPlacedInstanceId = null,
@@ -264,7 +288,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             activeLevelId = lvl.id,
             updatedAtMillis = System.currentTimeMillis(),
         )
-        clearHistory()
+        gestureActive = false
         _state.value = _state.value.copy(
             projects = listOf(newProj) + _state.value.projects,
             activeProjectId = newProj.id,
@@ -300,7 +324,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             activeLevelId = lvl.id,
             updatedAtMillis = System.currentTimeMillis(),
         )
-        clearHistory()
+        gestureActive = false
         _state.value = _state.value.copy(
             projects = listOf(newProj) + _state.value.projects,
             activeProjectId = newProj.id,
@@ -324,8 +348,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(id = "op_${UUID.randomUUID().toString().take(6)}", wallId = wallIdMap[it.wallId] ?: it.wallId)
                 },
                 items = lvl.items.map { it.copy(instanceId = UUID.randomUUID().toString()) },
-                dimensions = lvl.dimensions.map { it.copy(id = "d_${UUID.randomUUID().toString().take(6)}") },
-                labels = lvl.labels.map { it.copy(id = "l_${UUID.randomUUID().toString().take(6)}") },
+                dimensions = lvl.dimensions.map { it.copy(id = "d_${UUID.randomUUID()}", wallId = wallIdMap[it.wallId]) },
+                labels = lvl.labels.map { it.copy(id = "l_${UUID.randomUUID()}", sourceWalls = it.sourceWalls.mapNotNull(wallIdMap::get)) },
             )
         }
         val copy = src.copy(
@@ -336,7 +360,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             items = copyLevels.firstOrNull()?.items.orEmpty(),
             updatedAtMillis = System.currentTimeMillis(),
         )
-        clearHistory()
+        gestureActive = false
         _state.value = _state.value.copy(
             projects = listOf(copy) + _state.value.projects,
             activeProjectId = copy.id,
@@ -346,6 +370,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun deleteProject(projectId: String) {
+        gestureActive = false
         val remaining = _state.value.projects.filterNot { it.id == projectId }
         val nextActive = if (_state.value.activeProjectId == projectId) {
             remaining.firstOrNull()?.id
@@ -354,6 +379,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         }
         _state.value = _state.value.copy(
             projects = remaining,
+            histories = _state.value.histories - projectId,
             activeProjectId = nextActive,
             selectedPlacedInstanceId = null,
             toastMessage = "Projeto removido",
@@ -464,67 +490,37 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Walls, Openings, Dimensions & Labels ---
 
+    // FloorplanEditor2D already resolves the grid, axes and exact endpoints.
     fun addWall(x1: Float, z1: Float, x2: Float, z2: Float) {
-        val snap = _state.value.snapToGrid
-        val sx1 = if (snap) Math.round(x1 * 4f) / 4f else x1
-        val sz1 = if (snap) Math.round(z1 * 4f) / 4f else z1
-        val sx2 = if (snap) Math.round(x2 * 4f) / 4f else x2
-        val sz2 = if (snap) Math.round(z2 * 4f) / 4f else z2
-        val seg = WallSegment(
-            id = "w_${UUID.randomUUID().toString().take(8)}",
-            x1 = sx1, z1 = sz1, x2 = sx2, z2 = sz2,
-            thickness = 0.14f,
-            height = _state.value.activeProject?.heightM ?: 2.7f,
-        )
-        if (seg.length < 0.25f) return
-        updateActiveLevel { lvl -> lvl.copy(walls = lvl.walls + seg) }
-        _state.value = _state.value.copy(
-            selectedWallId = seg.id,
-            toastMessage = "Parede de ${String.format(java.util.Locale.US, "%.2f", seg.length)} m criada",
-        )
-    }
-
-    fun addWallByLengthAngle(lengthM: Float, angleDeg: Float, startX: Float = 0f, startZ: Float = 0f) {
-        val len = lengthM.coerceIn(0.3f, 16f)
-        val rad = Math.toRadians(angleDeg.toDouble())
-        val endX = startX + (len * kotlin.math.cos(rad)).toFloat()
-        val endZ = startZ + (len * kotlin.math.sin(rad)).toFloat()
-        val seg = WallSegment(
-            id = "w_${UUID.randomUUID().toString().take(8)}",
-            x1 = startX, z1 = startZ, x2 = endX, z2 = endZ,
-            thickness = 0.14f,
-            height = _state.value.activeProject?.heightM ?: 2.7f,
-        )
-        updateActiveLevel { lvl -> lvl.copy(walls = lvl.walls + seg) }
-        _state.value = _state.value.copy(
-            selectedWallId = seg.id,
-            toastMessage = "Parede exata: ${String.format(java.util.Locale.US, "%.2f m · %.0f°", len, angleDeg)}",
-        )
+        val level = _state.value.activeProject?.activeLevel() ?: return
+        drawPlan(PlanRequest(
+            mode = DrawingMode.WALL, x = x1, z = z1,
+            length = kotlin.math.hypot(x2 - x1, z2 - z1),
+            angle = Math.toDegrees(kotlin.math.atan2((z2 - z1).toDouble(), (x2 - x1).toDouble())).toFloat(),
+            height = level.heightM,
+        ))
     }
 
     fun addRoomBox(x1: Float, z1: Float, x2: Float, z2: Float) {
-        val snap = _state.value.snapToGrid
-        fun s(v: Float) = if (snap) Math.round(v * 4f) / 4f else v
-        val minX = kotlin.math.min(s(x1), s(x2))
-        val maxX = kotlin.math.max(s(x1), s(x2))
-        val minZ = kotlin.math.min(s(z1), s(z2))
-        val maxZ = kotlin.math.max(s(z1), s(z2))
-        val w = maxX - minX
-        val d = maxZ - minZ
-        if (w < 0.8f || d < 0.8f) return
-        val h = _state.value.activeProject?.heightM ?: 2.7f
-        val prefix = "box_${UUID.randomUUID().toString().take(6)}"
-        val walls = listOf(
-            WallSegment("${prefix}_n", minX, minZ, maxX, minZ, thickness = 0.14f, height = h),
-            WallSegment("${prefix}_e", maxX, minZ, maxX, maxZ, thickness = 0.14f, height = h),
-            WallSegment("${prefix}_s", maxX, maxZ, minX, maxZ, thickness = 0.14f, height = h),
-            WallSegment("${prefix}_w", minX, maxZ, minX, minZ, thickness = 0.14f, height = h),
-        )
-        updateActiveLevel { lvl -> lvl.copy(walls = lvl.walls + walls) }
-        _state.value = _state.value.copy(
-            selectedWallId = walls.first().id,
-            toastMessage = String.format(java.util.Locale.US, "Cômodo %.2f×%.2f m (%.2f m²) criado", w, d, w * d),
-        )
+        val level = _state.value.activeProject?.activeLevel() ?: return
+        drawPlan(PlanRequest(
+            mode = DrawingMode.ROOM, x = (x1 + x2) / 2, z = (z1 + z2) / 2,
+            length = kotlin.math.abs(x2 - x1), depth = kotlin.math.abs(z2 - z1),
+            height = level.heightM,
+        ))
+    }
+
+    fun drawPlan(request: PlanRequest) {
+        val project = _state.value.activeProject ?: return
+        val draft = try {
+            request.draft(project)
+        } catch (error: IllegalArgumentException) {
+            showMessage(error.message ?: "Verifique as medidas.")
+            return
+        }
+        updateActiveLevel { draft.applyTo(it) }
+        selectElement(wallId = draft.walls.first().id)
+        showMessage(if (draft.walls.size == 1) "Parede criada" else "Cômodo criado")
     }
 
     fun removeWall(wallId: String) {
@@ -532,6 +528,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             lvl.copy(
                 walls = lvl.walls.filterNot { it.id == wallId },
                 openings = lvl.openings.filterNot { it.wallId == wallId },
+                dimensions = lvl.dimensions.filterNot { it.wallId == wallId },
+                labels = lvl.labels.filterNot { wallId in it.sourceWalls },
             )
         }
         _state.value = _state.value.copy(selectedWallId = null)
@@ -544,6 +542,8 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             type = type,
             t = t.coerceIn(0.18f, 0.82f),
         )
+        val level = _state.value.activeProject?.activeLevel() ?: return
+        level.openingError(op)?.let { return showMessage(it) }
         updateActiveLevel { lvl -> lvl.copy(openings = lvl.openings + op) }
         _state.value = _state.value.copy(
             selectedOpeningId = op.id,
@@ -558,16 +558,38 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addDimensionLine(x1: Float, z1: Float, x2: Float, z2: Float) {
+        val project = _state.value.activeProject ?: return
+        val level = project.activeLevel()
+        val wall = level.walls.find {
+            (it.x1 == x1 && it.z1 == z1 && it.x2 == x2 && it.z2 == z2) ||
+                (it.x2 == x1 && it.z2 == z1 && it.x1 == x2 && it.z1 == z2)
+        }
         val dim = DimensionLine(
             id = "dim_${UUID.randomUUID().toString().take(8)}",
-            x1 = x1, z1 = z1, x2 = x2, z2 = z2,
+            x1 = x1, z1 = z1, x2 = x2, z2 = z2, offsetM = 0.30f, wallId = wall?.id,
         )
-        if (dim.lengthM < 0.2f) return
-        updateActiveLevel { lvl -> lvl.copy(dimensions = lvl.dimensions + dim) }
-        _state.value = _state.value.copy(
-            selectedDimensionId = dim.id,
-            toastMessage = "Cota: ${String.format(java.util.Locale.US, "%.2f m", dim.lengthM)}",
-        )
+        if (dim.lengthM < 0.2f) return showMessage("A cota precisa ter pelo menos 20 cm.")
+        val existing = level.dimensions.find {
+            (it.x1 == x1 && it.z1 == z1 && it.x2 == x2 && it.z2 == z2) ||
+                (it.x2 == x1 && it.z2 == z1 && it.x1 == x2 && it.z1 == z2)
+        }
+        if (existing != null) {
+            selectElement(dimensionId = existing.id)
+            return
+        }
+        val fitted = dim.fitTo(project)
+        val placed = if (fitted.offsetM < 0.15f) dim.copy(offsetM = -0.30f).fitTo(project) else fitted
+        updateActiveLevel { it.copy(dimensions = it.dimensions + placed) }
+        selectElement(dimensionId = dim.id)
+        showMessage("Cota de ${dim.text} adicionada")
+    }
+
+    fun editDimension(dimension: DimensionLine) {
+        val project = _state.value.activeProject ?: return
+        val fitted = dimension.fitTo(project)
+        updateActiveLevel { level ->
+            level.copy(dimensions = level.dimensions.map { if (it.id == fitted.id) fitted else it })
+        }
     }
 
     fun removeDimensionLine(id: String) {
@@ -658,7 +680,12 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun finishPendingGesture() {
+        if (gestureActive) commitRoomChanges()
+    }
+
     fun commitRoomChanges() {
+        gestureActive = false
         persistCurrentState()
     }
 
@@ -716,35 +743,21 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
-    fun undo() {
-        val current = _state.value.activeProject ?: return
-        val prev = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(current)
-        applyProjectSnapshot(prev)
-    }
+    fun undo() = moveHistory(-1)
+    fun redo() = moveHistory(1)
 
-    fun redo() {
-        val current = _state.value.activeProject ?: return
-        val next = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(current)
-        applyProjectSnapshot(next)
-    }
-
-    private fun applyProjectSnapshot(snapshot: RoomProject) {
-        val updated = _state.value.projects.map { if (it.id == snapshot.id) snapshot else it }
-        _state.value = _state.value.copy(
-            projects = updated,
-            canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty(),
+    fun moveHistory(steps: Int) {
+        val current = _state.value
+        val active = current.activeProject ?: return
+        val (snapshot, history) = current.history.move(active, steps) ?: return
+        gestureActive = false
+        _state.value = current.copy(
+            projects = current.projects.map { if (it.id == active.id) snapshot else it },
+            histories = current.histories + (active.id to history),
         )
         clearSelections()
+        ensureRoomModelsLoaded(snapshot)
         persistCurrentState()
-    }
-
-    private fun clearHistory() {
-        undoStack.clear()
-        redoStack.clear()
-        _state.value = _state.value.copy(canUndo = false, canRedo = false)
     }
 
     fun updateWallDimensions(
@@ -755,11 +768,13 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         recordHistory: Boolean = persist,
     ) {
         updateActiveLevel(persist = persist, recordHistory = recordHistory) { lvl ->
+            val minimum = lvl.openings.filter { it.wallId == wallId }
+                .maxOfOrNull { it.heightM + it.elevationM } ?: 0f
             lvl.copy(walls = lvl.walls.map { w ->
                 if (w.id == wallId) {
                     w.copy(
                         thickness = (thickness ?: w.thickness).coerceIn(0.08f, 0.35f),
-                        height = (height ?: w.height).coerceIn(1.2f, 4.2f),
+                        height = (height ?: w.height).coerceIn(1.2f, 4.2f).coerceAtLeast(minimum),
                     )
                 } else w
             })
@@ -774,19 +789,18 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
         persist: Boolean = true,
         recordHistory: Boolean = persist,
     ) {
+        val level = _state.value.activeProject?.activeLevel() ?: return
+        val op = level.openings.find { it.id == openingId } ?: return
+        val changed = op.copy(
+            type = type ?: op.type,
+            widthM = type?.defaultWidthM ?: op.widthM,
+            heightM = type?.defaultHeightM ?: op.heightM,
+            elevationM = (elevationM ?: type?.defaultElevationM ?: op.elevationM).coerceIn(0f, 1.8f),
+            t = t?.coerceIn(0.15f, 0.85f) ?: op.t,
+        )
+        level.openingError(changed)?.let { return showMessage(it) }
         updateActiveLevel(persist = persist, recordHistory = recordHistory) { lvl ->
-            lvl.copy(openings = lvl.openings.map { op ->
-                if (op.id == openingId) {
-                    val nextType = type ?: op.type
-                    op.copy(
-                        type = nextType,
-                        widthM = if (type != null) nextType.defaultWidthM else op.widthM,
-                        heightM = if (type != null) nextType.defaultHeightM else op.heightM,
-                        elevationM = (elevationM ?: if (type != null) nextType.defaultElevationM else op.elevationM).coerceIn(0f, 1.8f),
-                        t = (t ?: op.t).coerceIn(0.15f, 0.85f),
-                    )
-                } else op
-            })
+            lvl.copy(openings = lvl.openings.map { if (it.id == openingId) changed else it })
         }
     }
 
@@ -840,7 +854,7 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
             id = newId,
             updatedAtMillis = System.currentTimeMillis(),
         )
-        clearHistory()
+        gestureActive = false
         _state.value = _state.value.copy(
             projects = listOf(normalized) + _state.value.projects,
             activeProjectId = newId,
@@ -872,31 +886,47 @@ class KHBuilderViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         val current = _state.value
         val active = current.activeProject ?: return
-        if (recordHistory) {
-            undoStack.addLast(active)
-            while (undoStack.size > maxHistory) undoStack.removeFirst()
-            redoStack.clear()
+        val changed = transform(active).copy(updatedAtMillis = active.updatedAtMillis)
+        if (changed == active) {
+            if (persist && gestureActive) commitRoomChanges()
+            return
         }
-        val updatedProjects = current.projects.map { if (it.id == active.id) transform(it) else it }
+        val record = if (persist) recordHistory else !gestureActive
+        gestureActive = !persist
+        val updated = changed.copy(updatedAtMillis = System.currentTimeMillis())
         _state.value = current.copy(
-            projects = updatedProjects,
-            canUndo = undoStack.isNotEmpty(),
-            canRedo = redoStack.isNotEmpty(),
+            projects = current.projects.map { if (it.id == active.id) updated else it },
+            histories = if (record) current.histories + (active.id to current.history.record(active))
+                else current.histories,
         )
-        if (persist) persistCurrentState()
+        persistCurrentState(defer = !persist)
     }
 
-    private fun persistCurrentState() {
+    fun retrySave() = persistCurrentState()
+
+    private fun persistCurrentState(defer: Boolean = false) {
         val s = _state.value
-        viewModelScope.launch {
-            projectRepo.saveState(
-                SavedAppState(
+        if (s.isLoading || s.loadFailed) return
+        val revision = ++generation
+        pendingSave?.cancel()
+        _state.value = s.copy(saving = true, saveFailed = false)
+        pendingSave = viewModelScope.launch {
+            if (defer) delay(400)
+            try {
+                projectRepo.saveState(SavedAppState(
                     favorites = s.favorites,
                     projects = s.projects,
                     activeProjectId = s.activeProjectId,
-                )
-            )
+                    histories = s.histories,
+                ))
+                if (revision == generation) _state.value = _state.value.copy(saving = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (revision == generation) {
+                    _state.value = _state.value.copy(saving = false, saveFailed = true)
+                }
+            }
         }
     }
 }
-

@@ -16,57 +16,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
 import java.util.UUID
 
 class ProjectRepository(private val context: Context) {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        prettyPrint = false
-    }
-    private val file = File(context.filesDir, "khbuilder_state.json")
-    private val tempFile = File(context.filesDir, "khbuilder_state.json.tmp")
+    private val files = ProjectFiles(context.filesDir)
     private val mutex = Mutex()
 
-    suspend fun loadState(): SavedAppState = mutex.withLock {
+    suspend fun loadState(): Pair<SavedAppState, Boolean> = mutex.withLock {
         withContext(Dispatchers.IO) {
-            if (!file.exists()) {
-                val seed = createSeedState()
-                writeInternal(seed)
-                return@withContext seed
+            val (loaded, recovered) = files.load(::createSeedState)
+            val projects = loaded.projects.map { project ->
+                if (project.levels.isEmpty()) {
+                    val level = project.activeLevel()
+                    project.copy(levels = listOf(level), activeLevelId = level.id)
+                } else project
             }
-            runCatching {
-                val loaded = json.decodeFromString<SavedAppState>(file.readText())
-                // Smoothly upgrade legacy projects that didn't have levels yet
-                loaded.copy(projects = loaded.projects.map { proj ->
-                    if (proj.levels.isEmpty()) {
-                        val lvl = proj.activeLevel()
-                        proj.copy(levels = listOf(lvl), activeLevelId = lvl.id)
-                    } else proj
-                })
-            }.getOrElse {
-                val seed = createSeedState()
-                writeInternal(seed)
-                seed
-            }
+            loaded.copy(projects = projects) to recovered
         }
     }
 
     suspend fun saveState(state: SavedAppState) = mutex.withLock {
-        withContext(Dispatchers.IO) {
-            writeInternal(state)
-        }
-    }
-
-    private fun writeInternal(state: SavedAppState) {
-        val text = json.encodeToString(SavedAppState.serializer(), state)
-        tempFile.writeText(text)
-        if (!tempFile.renameTo(file)) {
-            file.writeText(text)
-            tempFile.delete()
-        }
+        withContext(Dispatchers.IO) { files.save(state) }
     }
 
     private fun createSeedState(): SavedAppState {

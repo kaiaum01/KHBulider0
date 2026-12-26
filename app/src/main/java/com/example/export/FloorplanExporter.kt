@@ -192,28 +192,8 @@ object FloorplanExporter {
             canvas.restore()
         }
 
-        // Dimension lines
-        val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C8643D")
-            strokeWidth = 3f
-        }
-        val dimText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#9A3D1B")
-            textSize = 24f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.MONOSPACE
-            isFakeBoldText = true
-        }
-        for (dim in level.dimensions) {
-            val sx1 = cx + dim.x1 * ppm
-            val sy1 = cy + dim.z1 * ppm
-            val sx2 = cx + dim.x2 * ppm
-            val sy2 = cy + dim.z2 * ppm
-            canvas.drawLine(sx1, sy1, sx2, sy2, dimPaint)
-            canvas.drawCircle(sx1, sy1, 6f, dimPaint)
-            canvas.drawCircle(sx2, sy2, 6f, dimPaint)
-            canvas.drawText(String.format(Locale.US, "%.2f m", dim.lengthM), (sx1 + sx2) * 0.5f, (sy1 + sy2) * 0.5f - 12f, dimText)
-        }
+        val rulers = DimensionRenderer(23f)
+        for (dim in level.dimensions) rulers.draw(canvas, dim, cx, cy, ppm)
 
         // Custom text labels
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -247,14 +227,8 @@ object FloorplanExporter {
         }
         canvas.drawPath(arrow, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#C8643D") })
         canvas.restore()
-        canvas.drawText("N", compX, compY - 56f, dimText)
-
-        // Outer dimension labels
-        canvas.drawText(String.format(Locale.US, "%.2f m", project.widthM), cx, rTop - 26f, dimText)
-        canvas.save()
-        canvas.rotate(-90f, rLeft - 36f, cy)
-        canvas.drawText(String.format(Locale.US, "%.2f m", project.depthM), rLeft - 36f, cy + 8f, dimText)
-        canvas.restore()
+        canvas.drawText("N", compX, compY - 56f, labelPaint)
+        rulers.outer(canvas, project, cx, cy, ppm, 52f)
 
         // Architectural Title Block
         val tbTop = h - 150f

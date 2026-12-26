@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CatalogItem
+import com.example.data.model.DimensionLine
+import com.example.export.DimensionRenderer
+import androidx.compose.ui.platform.LocalDensity
 import com.example.data.model.OpeningType
 import com.example.data.model.RoomProject
 import com.example.data.model.WallSegment
@@ -81,6 +84,7 @@ fun FloorplanEditor2D(
     onAddRoomBox: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
     onAddOpening: (wallId: String, t: Float, type: OpeningType) -> Unit,
     onAddDimension: (Float, Float, Float, Float) -> Unit,
+    onEditDimension: (DimensionLine) -> Unit,
     onRequestLabel: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -95,6 +99,23 @@ fun FloorplanEditor2D(
     val axisGreen = Color(0xFF4CA86B)
     val inferenceBlue = Color(0xFF3E95D3)
 
+    val density = LocalDensity.current.density
+    val rulers = remember(density) { DimensionRenderer(11.5f * density) }
+    var movingDimension by remember(project.id, project.activeLevelId) { mutableStateOf<DimensionLine?>(null) }
+    var grabOffset by remember { mutableStateOf(0f) }
+    fun hitDimension(room: RoomProject, x: Float, z: Float, ppm: Float): DimensionLine? {
+        var best: DimensionLine? = null
+        var distance = 9 * density
+        for (dim in room.activeLevel().dimensions.asReversed()) {
+            val hit = rulers.hitDistancePx(dim, x, z, ppm)
+            if (hit < distance) {
+                best = dim
+                distance = hit
+            }
+        }
+        return best
+    }
+
     val currentProject by rememberUpdatedState(project)
     val currentCatalog by rememberUpdatedState(catalogMap)
     val currentTool by rememberUpdatedState(activeTool)
@@ -106,9 +127,9 @@ fun FloorplanEditor2D(
     var dragOffsetZ by remember { mutableStateOf(0f) }
 
     // SketchUp-style drag/tap preview state
-    var pendingStart by remember { mutableStateOf<Offset?>(null) }
-    var dragStartWorld by remember { mutableStateOf<Offset?>(null) }
-    var dragCurrentWorld by remember { mutableStateOf<SnapResult?>(null) }
+    var pendingStart by remember(project.id, project.activeLevelId, activeTool) { mutableStateOf<Offset?>(null) }
+    var dragStartWorld by remember(project.id, project.activeLevelId, activeTool) { mutableStateOf<Offset?>(null) }
+    var dragCurrentWorld by remember(project.id, project.activeLevelId, activeTool) { mutableStateOf<SnapResult?>(null) }
 
     if (
         activeTool != PlanTool.WALL &&
@@ -123,7 +144,7 @@ fun FloorplanEditor2D(
     }
 
     fun computeMetrics(size: IntSize, room: RoomProject): Triple<Float, Float, Float> {
-        val padPx = 68f
+        val padPx = 36f * density
         val availW = (size.width - padPx * 2f).coerceAtLeast(100f)
         val availH = (size.height - padPx * 2f).coerceAtLeast(100f)
         val ppm = min(availW / room.widthM, availH / room.depthM)
@@ -222,7 +243,7 @@ fun FloorplanEditor2D(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { canvasSize = it }
-                .pointerInput(Unit) {
+                .pointerInput(project.id, project.activeLevelId, activeTool) {
                     detectTapGestures { tap ->
                         if (canvasSize.width == 0) return@detectTapGestures
                         val room = currentProject
@@ -282,6 +303,11 @@ fun FloorplanEditor2D(
                                 onRequestLabel(snap.point.x, snap.point.y)
                             }
                             PlanTool.SELECT -> {
+                                val dimension = hitDimension(room, rawX, rawZ, ppm)
+                                if (dimension != null) {
+                                    onSelectDimension(dimension.id)
+                                    return@detectTapGestures
+                                }
                                 val fHit = hitFurniture(rawX, rawZ, room)
                                 if (fHit != null) {
                                     onSelectFurniture(fHit)
@@ -302,15 +328,6 @@ fun FloorplanEditor2D(
                                     onSelectOpening(oHit.id)
                                     return@detectTapGestures
                                 }
-                                val dHit = lvl.dimensions.firstOrNull { dim ->
-                                    val mx = (dim.x1 + dim.x2) * 0.5f
-                                    val mz = (dim.z1 + dim.z2) * 0.5f
-                                    hypot(rawX - mx, rawZ - mz) < 0.5f
-                                }
-                                if (dHit != null) {
-                                    onSelectDimension(dHit.id)
-                                    return@detectTapGestures
-                                }
                                 val wHit = hitWall(rawX, rawZ, room)
                                 if (wHit != null) {
                                     onSelectWall(wHit.first.id)
@@ -321,7 +338,7 @@ fun FloorplanEditor2D(
                         }
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(project.id, project.activeLevelId, activeTool) {
                     detectDragGestures(
                         onDragStart = { start ->
                             val room = currentProject
@@ -337,7 +354,13 @@ fun FloorplanEditor2D(
                                     pendingStart = null
                                 }
                                 PlanTool.SELECT -> {
-                                    val hit = hitFurniture(wx, wz, room) ?: selectedInstanceId
+                                    val dim = hitDimension(room, wx, wz, ppm)
+                                    if (dim != null) {
+                                        movingDimension = dim
+                                        grabOffset = dim.offsetM - dim.perpendicular(wx, wz)
+                                        onSelectDimension(dim.id)
+                                    }
+                                    val hit = if (dim != null) null else hitFurniture(wx, wz, room) ?: selectedInstanceId
                                     if (hit != null) {
                                         val item = room.activeLevel().items.firstOrNull { it.instanceId == hit }
                                         if (item != null && hypot(wx - item.x, wz - item.z) < 2.2f) {
@@ -362,6 +385,15 @@ fun FloorplanEditor2D(
                                 dragCurrentWorld = snapWorld(wx, wz, room, anchor = ds)
                                 return@detectDragGestures
                             }
+                            val dim = movingDimension
+                            if (dim != null) {
+                                change.consume()
+                                val x = (change.position.x - cx) / ppm
+                                val z = (change.position.y - cy) / ppm
+                                val distance = dim.perpendicular(x, z) + grabOffset
+                                movingDimension = dim.copy(offsetM = distance).fitTo(room)
+                                return@detectDragGestures
+                            }
                             val id = draggingId ?: return@detectDragGestures
                             change.consume()
                             val wx = (change.position.x - cx) / ppm + dragOffsetX
@@ -369,6 +401,8 @@ fun FloorplanEditor2D(
                             onMoveItem(id, wx, wz)
                         },
                         onDragEnd = {
+                            movingDimension?.let(onEditDimension)
+                            movingDimension = null
                             val ds = dragStartWorld
                             val de = dragCurrentWorld
                             if (ds != null && de != null) {
@@ -387,6 +421,7 @@ fun FloorplanEditor2D(
                             }
                         },
                         onDragCancel = {
+                            movingDimension = null
                             dragStartWorld = null
                             dragCurrentWorld = null
                             if (draggingId != null) {
@@ -574,33 +609,6 @@ fun FloorplanEditor2D(
                 }
             }
 
-            // Custom dimension lines
-            val dimPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = 23f
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.MONOSPACE
-                isFakeBoldText = true
-                color = android.graphics.Color.parseColor("#E39162")
-            }
-            for (dim in lvl.dimensions) {
-                val isSel = dim.id == selectedDimensionId
-                val sx1 = cx + dim.x1 * ppm
-                val sy1 = cy + dim.z1 * ppm
-                val sx2 = cx + dim.x2 * ppm
-                val sy2 = cy + dim.z2 * ppm
-                val c = if (isSel) Color(0xFFE53935) else accentColor
-                drawLine(c, Offset(sx1, sy1), Offset(sx2, sy2), strokeWidth = 3.5f)
-                drawCircle(c, radius = 7f, center = Offset(sx1, sy1))
-                drawCircle(c, radius = 7f, center = Offset(sx2, sy2))
-                drawContext.canvas.nativeCanvas.drawText(
-                    String.format(Locale.US, "%.2f m", dim.lengthM),
-                    (sx1 + sx2) * 0.5f,
-                    (sy1 + sy2) * 0.5f - 12f,
-                    dimPaint,
-                )
-            }
-
             // Live SketchUp Ghost Preview while dragging Wall / Room Box / Dimension
             val ds = dragStartWorld
             val de = dragCurrentWorld
@@ -671,25 +679,18 @@ fun FloorplanEditor2D(
                 drawContext.canvas.nativeCanvas.drawText(lbl.text, cx + lbl.x * ppm, cy + lbl.z * ppm, lblPaint)
             }
 
-            // Outer dimension rulers
-            val outerPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textSize = 24f
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.MONOSPACE
-                color = android.graphics.Color.argb(
-                    210, (inkColor.red * 255).toInt(), (inkColor.green * 255).toInt(), (inkColor.blue * 255).toInt()
-                )
+            val native = drawContext.canvas.nativeCanvas
+            rulers.outer(native, room, cx, cy, ppm, 20.dp.toPx())
+            for (dim in lvl.dimensions) {
+                if (dim.id != selectedDimensionId) rulers.draw(native, dim, cx, cy, ppm)
             }
-            drawContext.canvas.nativeCanvas.drawText(
-                String.format(Locale.US, "%.1f m", room.widthM), cx, top - 24f, outerPaint,
-            )
-            drawContext.canvas.nativeCanvas.save()
-            drawContext.canvas.nativeCanvas.rotate(-90f, left - 26f, cy)
-            drawContext.canvas.nativeCanvas.drawText(
-                String.format(Locale.US, "%.1f m", room.depthM), left - 26f, cy + 8f, outerPaint,
-            )
-            drawContext.canvas.nativeCanvas.restore()
+            lvl.dimensions.find { it.id == selectedDimensionId }?.let {
+                rulers.draw(native, movingDimension?.takeIf { d -> d.id == it.id } ?: it, cx, cy, ppm, selected = true)
+            }
+            if (currentTool == PlanTool.DIMENSION && ds != null && de != null) {
+                val preview = DimensionLine("preview", ds.x, ds.y, de.point.x, de.point.y, 0.30f)
+                rulers.draw(native, preview, cx, cy, ppm, selected = true)
+            }
 
             // Compact Compass Rose (top-right)
             val compX = size.width - 54f
@@ -724,7 +725,7 @@ fun FloorplanEditor2D(
             val vcbText = if (currentTool == PlanTool.ROOM_BOX) {
                 val w = abs(dx)
                 val d = abs(dz)
-                String.format(Locale.US, "%.2f m × %.2f m  ·  %.2f m²", w, d, w * d)
+                String.format(Locale.forLanguageTag("pt-BR"), "%.2f m × %.2f m  ·  %.2f m²", w, d, w * d)
             } else {
                 val len = hypot(dx, dz)
                 val ang = ((Math.toDegrees(atan2(dz.toDouble(), dx.toDouble())) + 360.0) % 360.0)
@@ -733,7 +734,7 @@ fun FloorplanEditor2D(
                     InferenceAxis.Z_GREEN -> " · Eixo Z"
                     InferenceAxis.NONE -> ""
                 }
-                String.format(Locale.US, "L = %.2f m · %.0f°%s", len, ang, axisTag)
+                String.format(Locale.forLanguageTag("pt-BR"), "L = %.2f m · %.0f°%s", len, ang, axisTag)
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
@@ -763,7 +764,7 @@ fun FloorplanEditor2D(
         }
 
         val hintText = when (activeTool) {
-            PlanTool.SELECT -> if (snapToGrid) "Arraste móveis • Toque para selecionar e editar" else "Movimento livre ativo"
+            PlanTool.SELECT -> if (snapToGrid) "Arraste móveis ou cotas • Toque para editar" else "Movimento livre ativo"
             PlanTool.ROOM_BOX -> if (pendingStart == null) "Arraste ou toque 2 cantos para criar um cômodo" else "Toque no canto oposto do cômodo"
             PlanTool.WALL -> if (pendingStart == null) "Arraste ou toque 2 pontos (snap em cantos e eixos X/Z)" else "Toque no ponto final da parede"
             PlanTool.PUSH_PULL -> "Toque em uma parede para ajustar altura (pé-direito) e espessura"

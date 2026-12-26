@@ -100,8 +100,44 @@ data class DimensionLine(
     val z1: Float,
     val x2: Float,
     val z2: Float,
+    val offsetM: Float = 0f,
+    val unit: DimensionUnit = DimensionUnit.M,
+    val wallId: String? = null,
 ) {
     val lengthM: Float get() = hypot(x2 - x1, z2 - z1)
+    val text: String get() = unit.format(lengthM)
+    val nx: Float get() = (z1 - z2) / lengthM.coerceAtLeast(0.00001f)
+    val nz: Float get() = (x2 - x1) / lengthM.coerceAtLeast(0.00001f)
+
+    fun perpendicular(x: Float, z: Float) = (x - x1) * nx + (z - z1) * nz
+
+    fun distanceTo(x: Float, z: Float): Float {
+        val along = (x - x1) * nz - (z - z1) * nx
+        return hypot(along - along.coerceIn(0f, lengthM), perpendicular(x, z) - offsetM)
+    }
+
+    fun fitTo(project: RoomProject): DimensionLine {
+        var offset = offsetM
+        fun limit(a: Float, b: Float, normal: Float, extent: Float) {
+            if (kotlin.math.abs(normal) < 0.00001f) return
+            val first = (-extent / 2 - minOf(a, b)) / normal
+            val last = (extent / 2 - maxOf(a, b)) / normal
+            offset = offset.coerceIn(minOf(0f, first, last), maxOf(0f, first, last))
+        }
+        limit(x1, x2, nx, project.widthM)
+        limit(z1, z2, nz, project.depthM)
+        return copy(offsetM = offset)
+    }
+}
+
+@Serializable
+enum class DimensionUnit(val symbol: String, private val multiplier: Int, private val decimals: Int) {
+    M("m", 1, 2), CM("cm", 100, 1), MM("mm", 1000, 0);
+
+    fun format(value: Float): String {
+        val formatted = String.format(java.util.Locale("pt", "BR"), "%.${decimals}f", value * multiplier)
+        return (if (this == CM) formatted.removeSuffix(",0") else formatted) + " " + symbol
+    }
 }
 
 @Serializable
@@ -110,6 +146,7 @@ data class PlanLabel(
     val text: String,
     val x: Float,
     val z: Float,
+    val sourceWalls: List<String> = emptyList(),
 )
 
 @Serializable
@@ -251,4 +288,5 @@ data class SavedAppState(
     val favorites: Set<String> = emptySet(),
     val projects: List<RoomProject> = emptyList(),
     val activeProjectId: String? = null,
+    val histories: Map<String, ProjectHistory> = emptyMap(),
 )

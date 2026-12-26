@@ -98,117 +98,6 @@ fun studioToolIcon(tool: PlanTool): ImageVector = when (tool) {
     PlanTool.LABEL -> Icons.Outlined.Label
 }
 
-/**
- * SketchUp-style Value Control Box (VCB) dialog for entering exact wall length/angle or room W×D.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ExactMeasureDialog(
-    onDismiss: () -> Unit,
-    onCreateWall: (lengthM: Float, angleDeg: Float) -> Unit,
-    onCreateRoomBox: (widthM: Float, depthM: Float) -> Unit,
-) {
-    var mode by remember { mutableIntStateOf(0) } // 0 = Retângulo, 1 = Parede
-    var widthTxt by remember { mutableStateOf("4.0") }
-    var depthTxt by remember { mutableStateOf("3.5") }
-    var lengthTxt by remember { mutableStateOf("3.5") }
-    var angleTxt by remember { mutableStateOf("0") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Inserir Medidas Exatas") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = mode == 0,
-                        onClick = { mode = 0 },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("Cômodo") }
-                    SegmentedButton(
-                        selected = mode == 1,
-                        onClick = { mode = 1 },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Parede") }
-                }
-
-                if (mode == 0) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = widthTxt,
-                            onValueChange = { widthTxt = it },
-                            label = { Text("Largura (m)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = depthTxt,
-                            onValueChange = { depthTxt = it },
-                            label = { Text("Profund. (m)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    val w = widthTxt.replace(",", ".").toFloatOrNull() ?: 0f
-                    val d = depthTxt.replace(",", ".").toFloatOrNull() ?: 0f
-                    Text(
-                        text = String.format(Locale.US, "Área estimada: %.2f m² (4 paredes)", (w * d).coerceAtLeast(0f)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = lengthTxt,
-                        onValueChange = { lengthTxt = it },
-                        label = { Text("Comprimento (m)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = angleTxt,
-                        onValueChange = { angleTxt = it },
-                        label = { Text("Ângulo (graus)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("0" to "Eixo X →", "90" to "Eixo Z ↓", "180" to "←", "270" to "↑").forEach { (deg, lbl) ->
-                            FilterChip(
-                                selected = angleTxt == deg,
-                                onClick = { angleTxt = deg },
-                                label = { Text(lbl, style = MaterialTheme.typography.labelSmall) },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (mode == 0) {
-                        val w = widthTxt.replace(",", ".").toFloatOrNull()?.coerceIn(1f, 16f) ?: 4f
-                        val d = depthTxt.replace(",", ".").toFloatOrNull()?.coerceIn(1f, 16f) ?: 3.5f
-                        onCreateRoomBox(w, d)
-                    } else {
-                        val len = lengthTxt.replace(",", ".").toFloatOrNull()?.coerceIn(0.3f, 16f) ?: 3.5f
-                        val ang = angleTxt.replace(",", ".").toFloatOrNull() ?: 0f
-                        onCreateWall(len, ang)
-                    }
-                    onDismiss()
-                },
-            ) { Text("Desenhar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PropertyTemplatesSheet(
@@ -571,7 +460,7 @@ fun StudioTabletInspectorPanel(
                 selectedDimension != null -> {
                     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(String.format(Locale.US, "Cota: %.2f m", selectedDimension.lengthM), style = MaterialTheme.typography.bodySmall)
+                            Text("Cota · ${selectedDimension.text}", style = MaterialTheme.typography.bodySmall)
                             IconButton(onClick = { onRemoveDimension(selectedDimension.id) }) { Icon(Icons.Filled.Delete, "Remover", tint = MaterialTheme.colorScheme.error) }
                         }
                     }

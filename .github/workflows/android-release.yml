@@ -4,14 +4,15 @@ on:
   push:
     branches:
       - main
+      - build/apk-2.4.0
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.2.1)'
+        description: 'Tag da release (ex: v2.4.0)'
         required: false
-        default: 'v2.2.1'
+        default: 'v2.4.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -126,10 +127,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.2.1"
+            TAG="v2.4.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.2.1}"
+          SAFE_TAG="${SAFE_TAG:-v2.4.0}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -142,7 +143,7 @@ jobs:
         env:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
-        run: ./gradlew assembleRelease -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" --stacktrace
+        run: ./gradlew testReleaseUnitTest assembleRelease -PappVersionCode="$VERSION_CODE" -PappVersionName="$VERSION_NAME" --stacktrace
 
       - name: Renomear APK gerado
         env:
@@ -171,11 +172,18 @@ jobs:
           body: |
             ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            ### Correções
-            - O BDI mantém as casas decimais nas configurações, propostas, estimativas e documentos.
-            - O aplicativo informa quando o BDI ou a validade estão fora da faixa permitida e impede o salvamento.
-            - Novas propostas manuais usam a validade definida nas configurações.
-            - As configurações mostram IFC4 como formato de exportação BIM. A importação permanece inalterada.
+            ### Desenho e cotas
+            - A ferramenta Medidas mostra uma prévia de cômodos e paredes, com posição, altura, espessura e opção de criar paralelas.
+            - As dimensões digitadas são preservadas mesmo com a grade ativa.
+            - Selecione uma parede e toque em Cotar parede ou adicione cotas ao desenhar. Arraste a linha para reposicioná-la e escolha m, cm ou mm.
+            - A planta e o PNG usam linhas auxiliares, marcas diagonais e medidas alinhadas com a cota.
+            - O editor verifica se portas e janelas cabem nas paredes e se há sobreposição de vãos.
+
+            ### Histórico e proteção dos projetos
+            - Consulte até 30 etapas por projeto e volte a versões anteriores mesmo depois de fechar o aplicativo.
+            - Desfaça um arraste ou ajuste de controle em uma única etapa. Notas, orçamento e checklist são preservados.
+            - Acompanhe o salvamento local e tente novamente em caso de falha.
+            - Se o arquivo principal não abrir, o aplicativo procura uma cópia local e protege os arquivos contra substituição por projetos de exemplo.
 
             > **Assinatura SHA-1:** `${{ steps.keystore.outputs.sha1 }}`
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).

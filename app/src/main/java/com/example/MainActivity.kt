@@ -213,6 +213,9 @@ private fun KhAuthenticatedShell(
     val credentialManager = remember { CredentialManager.create(context) }
 
     val builderState by builderVm.state.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        builderVm.finishPendingGesture()
+    }
     val isOnline by workspaceVm.isOnline.collectAsStateWithLifecycle()
     val isAdminVerified by workspaceVm.isAdminVerified.collectAsStateWithLifecycle()
     val portalError by workspaceVm.portalError.collectAsStateWithLifecycle()
@@ -340,6 +343,28 @@ private fun KhAuthenticatedShell(
                     .padding(innerPadding),
             ) {
                 KhOfflineBanner(visible = !isOnline && appPrefs.showOfflineBanner)
+                if (builderState.saveFailed) {
+                    TextButton(onClick = builderVm::retrySave, modifier = Modifier.fillMaxWidth()) {
+                        Text("Alterações não salvas. Toque para tentar novamente.")
+                    }
+                }
+                if (isBuilderSubScreen && (builderState.loadFailed || builderState.isLoading)) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text(if (builderState.loadFailed) "Falha ao abrir projetos" else "Abrindo projetos…") },
+                        text = {
+                            if (builderState.loadFailed) Text("Os arquivos locais foram preservados. A edição está bloqueada até a leitura ser concluída.")
+                        },
+                        confirmButton = {
+                            if (builderState.loadFailed) {
+                                TextButton(onClick = builderVm::loadProjects) { Text("Tentar novamente") }
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { navController.popBackStack() }) { Text("Voltar") }
+                        },
+                    )
+                }
 
                 // Contextual sub-bar when inside the KHBuilder 3D suite
                 if (isBuilderSubScreen && !isInspector) {
@@ -525,8 +550,14 @@ private fun KhAuthenticatedShell(
                                     navController.navigate(StudioRoute) { launchSingleTop = true }
                                 },
                                 onCreate3DRoom = { name, w, d, floor, wall ->
-                                    builderVm.createProject(name, w, d, floor, wall)
-                                    navController.navigate(StudioRoute) { launchSingleTop = true }
+                                    if (builderState.isLoading) {
+                                        builderVm.showMessage("Aguarde o carregamento dos projetos antes de criar um ambiente.")
+                                    } else if (builderState.loadFailed) {
+                                        navController.navigate(RoomManagerRoute) { launchSingleTop = true }
+                                    } else {
+                                        builderVm.createProject(name, w, d, floor, wall)
+                                        navController.navigate(StudioRoute) { launchSingleTop = true }
+                                    }
                                 },
                                 onOpenStudioManager = {
                                     navController.navigate(RoomManagerRoute) { launchSingleTop = true }
@@ -622,7 +653,9 @@ private fun KhAuthenticatedShell(
                                     navController.navigate(StudioRoute) { launchSingleTop = true }
                                 },
                                 onCreateProject = { name, w, d, floor, wall ->
-                                    builderVm.createProject(name, w, d, floor, wall)
+                                    if (!builderState.loadFailed && !builderState.isLoading) {
+                                        builderVm.createProject(name, w, d, floor, wall)
+                                    }
                                     navController.navigate(StudioRoute) { launchSingleTop = true }
                                 },
                                 onDuplicateProject = builderVm::duplicateProject,
@@ -675,7 +708,7 @@ private fun KhAuthenticatedShell(
                                 onAddModel = builderVm::addModelToActiveRoom,
                                 onAddWall = builderVm::addWall,
                                 onAddRoomBox = builderVm::addRoomBox,
-                                onAddExactWall = { len, ang -> builderVm.addWallByLengthAngle(len, ang) },
+                                onDrawPlan = builderVm::drawPlan,
                                 onCreateFromTemplate = { name, tpl -> builderVm.createProjectFromTemplate(name, tpl) },
                                 onUpdateWall = { wallId, thick, height, persist ->
                                     builderVm.updateWallDimensions(wallId, thick, height, persist = persist, recordHistory = persist)
@@ -688,8 +721,10 @@ private fun KhAuthenticatedShell(
                                 onRemoveOpening = builderVm::removeOpening,
                                 onUndo = builderVm::undo,
                                 onRedo = builderVm::redo,
+                                onMoveHistory = builderVm::moveHistory,
                                 onAddDimension = builderVm::addDimensionLine,
                                 onRemoveDimension = builderVm::removeDimensionLine,
+                                onEditDimension = builderVm::editDimension,
                                 onAddLabel = builderVm::addPlanLabel,
                                 onRemoveLabel = builderVm::removePlanLabel,
                                 onPlanToolChange = builderVm::setPlanTool,

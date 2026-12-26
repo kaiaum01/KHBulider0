@@ -131,7 +131,7 @@ fun StudioBuilderScreen(
     onAddModel: (String) -> Unit,
     onAddWall: (Float, Float, Float, Float) -> Unit,
     onAddRoomBox: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> },
-    onAddExactWall: (lengthM: Float, angleDeg: Float) -> Unit = { _, _ -> },
+    onDrawPlan: (com.example.data.model.PlanRequest) -> Unit,
     onCreateFromTemplate: (String, com.example.data.model.PropertyTemplate) -> Unit = { _, _ -> },
     onUpdateWall: (String, Float?, Float?, Boolean) -> Unit,
     onRemoveWall: (String) -> Unit,
@@ -140,8 +140,10 @@ fun StudioBuilderScreen(
     onRemoveOpening: (String) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onMoveHistory: (Int) -> Unit,
     onAddDimension: (Float, Float, Float, Float) -> Unit,
     onRemoveDimension: (String) -> Unit,
+    onEditDimension: (com.example.data.model.DimensionLine) -> Unit,
     onAddLabel: (String, Float, Float) -> Unit,
     onRemoveLabel: (String) -> Unit,
     onPlanToolChange: (PlanTool) -> Unit,
@@ -184,6 +186,11 @@ fun StudioBuilderScreen(
 
     LaunchedEffect(project.id, activeLevel.id, activeLevel.items.size) {
         onEnsureRoomLoaded(project)
+    }
+
+    var showHistory by remember(project.id) { mutableStateOf(false) }
+    if (showHistory) {
+        StudioHistoryDialog(state, onMoveHistory, onDismiss = { showHistory = false })
     }
 
     var is2DMode by remember { mutableStateOf(false) }
@@ -353,6 +360,51 @@ fun StudioBuilderScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (is2DMode && selectedWall != null) {
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    onAddDimension(selectedWall.x1, selectedWall.z1, selectedWall.x2, selectedWall.z2)
+                                    onPlanToolChange(PlanTool.SELECT)
+                                },
+                                label = { Text("Cotar parede") },
+                            )
+                        }
+                    }
+                    if (is2DMode && selectedDimension != null) {
+                        items(com.example.data.model.DimensionUnit.entries) { unit ->
+                            FilterChip(
+                                selected = selectedDimension.unit == unit,
+                                onClick = { onEditDimension(selectedDimension.copy(unit = unit)) },
+                                label = { Text(unit.symbol) },
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    val offset = selectedDimension.offsetM
+                                    onEditDimension(selectedDimension.copy(offsetM = if (offset == 0f) 0.30f else -offset))
+                                },
+                                label = { Text("Inverter lado") },
+                            )
+                        }
+                    }
+                    item {
+                        FilterChip(
+                            selected = false,
+                            onClick = { showHistory = true },
+                            modifier = Modifier.testTag("studio_history"),
+                            label = {
+                                Text(when {
+                                    state.saveFailed -> "Histórico · Falha ao salvar"
+                                    state.saving -> "Histórico · Salvando…"
+                                    else -> "Histórico · Salvo"
+                                })
+                            },
+                        )
+                    }
                     items(levels, key = { it.id }) { lvl ->
                         val isSel = lvl.id == activeLevel.id
                         FilterChip(
@@ -473,6 +525,7 @@ fun StudioBuilderScreen(
                         onAddRoomBox = onAddRoomBox,
                         onAddOpening = onAddOpening,
                         onAddDimension = onAddDimension,
+                        onEditDimension = onEditDimension,
                         onRequestLabel = { x, z -> pendingLabelPos = x to z },
                         modifier = Modifier.testTag("studio_floorplan_2d"),
                     )
@@ -742,7 +795,7 @@ fun StudioBuilderScreen(
                 // Contextual bar for selected label / dimension
                 val auxLabel = when {
                     selectedLabel != null -> "Rótulo: \"${selectedLabel.text}\"" to { onRemoveLabel(selectedLabel.id) }
-                    selectedDimension != null -> "Cota • ${String.format(Locale.US, "%.2f m", selectedDimension.lengthM)}" to { onRemoveDimension(selectedDimension.id) }
+                    selectedDimension != null -> "Cota • ${selectedDimension.text}" to { onRemoveDimension(selectedDimension.id) }
                     else -> null
                 }
 
@@ -922,8 +975,9 @@ fun StudioBuilderScreen(
     if (showExactMeasureDialog) {
         ExactMeasureDialog(
             onDismiss = { showExactMeasureDialog = false },
-            onCreateWall = onAddExactWall,
-            onCreateRoomBox = { w, d -> onAddRoomBox(-w * 0.5f, -d * 0.5f, w * 0.5f, d * 0.5f) },
+            project = project,
+            selectedWall = selectedWall,
+            onDraw = onDrawPlan,
         )
     }
 
