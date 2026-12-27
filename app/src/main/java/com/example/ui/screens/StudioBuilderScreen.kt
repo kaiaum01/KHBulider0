@@ -615,6 +615,7 @@ fun StudioBuilderScreen(
                     }
                 }
             }
+            }
 
             if (isTabletWide) {
                 StudioTabletInspectorPanel(
@@ -988,7 +989,6 @@ fun StudioBuilderScreen(
                 }
             }
         }
-    }
     }
 
     if (showExactMeasureDialog) {

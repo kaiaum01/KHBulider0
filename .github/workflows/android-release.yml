@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag da release (ex: v2.5.0)'
+        description: 'Tag da release (ex: v2.6.0)'
         required: false
-        default: 'v2.5.0'
+        default: 'v2.6.0'
         type: string
       publish_release:
         description: 'Publicar Release no GitHub?'
@@ -23,7 +23,24 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    name: Compilar e testar editor Windows
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar e verificar o editor
+        shell: pwsh
+        run: ./desktop/Build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-windows
+          path: desktop/bin/*.exe
+          if-no-files-found: error
+
   build-and-release:
+    needs: windows
     name: Compilar APK e publicar Release
     runs-on: ubuntu-latest
 
@@ -126,10 +143,10 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG="${INPUT_TAG}"
           else
-            TAG="v2.5.0"
+            TAG="v2.6.0"
           fi
           SAFE_TAG=$(echo "$TAG" | tr -cd 'A-Za-z0-9._-')
-          SAFE_TAG="${SAFE_TAG:-v2.5.0}"
+          SAFE_TAG="${SAFE_TAG:-v2.6.0}"
           VERSION_NAME="${SAFE_TAG#v}"
           VERSION_NAME="${VERSION_NAME#V}"
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
@@ -165,6 +182,24 @@ jobs:
           path: KH-Engenharia-${{ steps.version.outputs.tag }}.apk
           if-no-files-found: error
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: editor-windows
+          path: package-pc
+
+      - name: Empacotar o editor e o aplicativo completo para Windows
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cp "KH-Engenharia-${RELEASE_TAG}.apk" package-pc/KH-Engenharia.apk
+          cp desktop/LEIA-ME.txt package-pc/
+          zip -j "KH-Engenharia-PC-${RELEASE_TAG}.zip" package-pc/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KH-Engenharia-PC-${{ steps.version.outputs.tag }}
+          path: KH-Engenharia-PC-${{ steps.version.outputs.tag }}.zip
+          if-no-files-found: error
+
       - name: Publicar Release no GitHub
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
         uses: softprops/action-gh-release@v2
@@ -176,13 +211,17 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             KH-Engenharia-${{ steps.version.outputs.tag }}.apk
+            KH-Engenharia-PC-${{ steps.version.outputs.tag }}.zip
           body: |
             ## KH Engenharia ${{ steps.version.outputs.tag }} (build `${{ steps.version.outputs.version_code }}`)
 
-            ### Desenhar casa
-            - No Estúdio, toque em Desenhar casa e marque os cantos da planta em sequência.
-            - Ajuste os pontos, amplie a grade e feche o contorno para calcular a área e criar um novo projeto.
-            - A planta, o piso 3D e as exportações PNG e IFC acompanham o contorno, inclusive em casas em L.
+            ### Novidades da v2.6.0
+            - **Android (Estúdio 2D/3D):** corrigido o layout no celular que comprimía a Planta 2D e a Visão 3D na lateral esquerda; a barra **+ Adicionar** voltou para a parte inferior e o painel do tablet fica ao lado da vista sem sobreposição.
+            - **Windows (Desktop BIM Studio):** visual escuro oficial KH Engenharia com logo metálica, estúdio em 3 painéis, modelos prontos, desenho estilo SketchUp (Retângulo, eixos X/Z, alinhamento, medidas exatas, Push/Pull), 5 esquadrias, rótulos, multi-pavimentos, 4 iluminações 3D, exportação/inspeção **BIM/IFC4**, orçamento/quantitativo (TXT/CSV e BDI), histórico de versões e configurações salvas localmente.
+
+            ### Windows
+            - Extraia o ZIP e abra `KH-Engenharia-PC-v2.6.0.exe` para usar o editor 2D/3D e exportar JSON, PNG ou IFC4.
+            - Para usar todos os módulos, configure um dispositivo virtual com Google Play no Android Studio e clique em **App completo**. O ZIP inclui o APK assinado. O emulador é instalado separadamente.
 
             > **Assinatura SHA-1:** `${{ steps.keystore.outputs.sha1 }}`
             > **Instalação:** baixe o arquivo `.apk` abaixo e instale no Android (permita fontes desconhecidas se solicitado).
